@@ -157,7 +157,7 @@ fn writing_the_default_still_records_it() {
 }
 
 #[test]
-fn every_platform_defaults_to_mgba() {
+fn the_game_boys_default_to_mgba_and_the_gba_to_gpsp() {
     let d = tempfile::tempdir().unwrap();
     assert_eq!(
         core_for_platform(d.path(), "Tetris", Platform::Gb),
@@ -169,18 +169,18 @@ fn every_platform_defaults_to_mgba() {
     );
     assert_eq!(
         core_for_platform(d.path(), "Emerald", Platform::Gba),
-        Core::Mgba
+        Core::Gpsp
     );
 }
 
 #[test]
 fn a_cart_can_ask_for_a_non_default_core_by_hand() {
     let d = tempfile::tempdir().unwrap();
-    write_selected_core(d.path(), "Emerald", Core::Gpsp).unwrap();
-    assert_ne!(Core::default_for(Platform::Gba), Core::Gpsp);
+    write_selected_core(d.path(), "Emerald", Core::Mgba).unwrap();
+    assert_ne!(Core::default_for(Platform::Gba), Core::Mgba);
     assert_eq!(
         core_for_platform(d.path(), "Emerald", Platform::Gba),
-        Core::Gpsp
+        Core::Mgba
     );
 }
 

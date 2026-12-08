@@ -20,6 +20,11 @@
   offers to sign in to RetroAchievements or skip, and last asks for the handheld's name: the
   RetroAchievements user's, or omega-zero, kept or changed. The name is the one online rooms and
   friends see.
+- **GBA games run on gpSP by default**, the quicker core on the handheld and the one with
+  online link play (and so friends' invites). mGBA is a press away in the core picker, or the
+  default again in Settings › Gameplay › Emulators. A GBA game resumes from the state of the
+  core it runs on, so a game moved from mGBA starts from its save rather than its last state;
+  mGBA's states stay on the card for when it goes back.
 - START on the shelf opens the core picker as it is let go, and not at all when another button
   was pressed while it was held, so a chord with START no longer opens it too.
 

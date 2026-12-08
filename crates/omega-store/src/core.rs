@@ -100,8 +100,7 @@ impl Core {
         Core::for_platform(platform).contains(&self)
     }
 
-    /// The cores that run `platform`, the default first, in the order the core picker's
-    /// sockets show them.
+    /// The cores that run `platform`, in the order the core picker's sockets show them.
     pub fn for_platform(platform: Platform) -> &'static [Core] {
         match platform {
             Platform::Gba => &[Core::Mgba, Core::Gpsp],
@@ -113,8 +112,14 @@ impl Core {
         }
     }
 
+    /// The core a game runs on unless Settings or the core picker says otherwise: gpSP for
+    /// the GBA, the quicker on the handheld and the one with online link play; the first of
+    /// the system's cores for the rest.
     pub fn default_for(platform: Platform) -> Core {
-        Core::for_platform(platform)[0]
+        match platform {
+            Platform::Gba => Core::Gpsp,
+            _ => Core::for_platform(platform)[0],
+        }
     }
 }
 

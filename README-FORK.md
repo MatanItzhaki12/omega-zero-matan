@@ -200,7 +200,7 @@ Side by Side. Each game's menu has them for that game alone.
 
 | Row | Choices | Default |
 |---|---|---|
-| GBA Default | mGBA, gpSP: the core every GBA game runs on unless switched by hand | mGBA |
+| GBA Default | gpSP, mGBA: the core every GBA game runs on unless switched by hand | gpSP |
 | GBA Switched Games | How many GBA games were switched to another core in the core picker; A puts them all back on the default | |
 | SNES Default | Snes9x, Supafaust | Snes9x |
 | SNES Switched Games | The same, for the SNES | |
@@ -673,7 +673,7 @@ None of the steps goes back, and B does nothing on them. Settings changes each l
 | `Config/retroachievements.ini` | The RetroAchievements user name, and the password until it is swapped for a token |
 | `Config/retroachievements/cache/` | The site's answers, for signing in and loading games offline |
 | `Config/retroachievements/pending.txt` | Unlocks earned offline, waiting to be sent |
-| `Config/default_core.ini` | Each system's default core, where EMULATORS changed it: `GBA = gpsp` |
+| `Config/default_core.ini` | Each system's default core, where EMULATORS changed it: `GBA = mgba` |
 | `Config/save_backup.list` | What Save Backup's NAS has: each save's path, size and CRC, as last copied |
 | `Config/play_log.txt` | Each game's time played and when last, a line a game: `gba/<name>`, seconds, then seconds since 1970 |
 | `Backups/<system>/<game>/<time>/` | Saves backed up from Settings › Saves, and each save as it was before a backup was put back or it was deleted |

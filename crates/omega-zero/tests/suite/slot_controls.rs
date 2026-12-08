@@ -611,7 +611,7 @@ fn emulators_set_each_systems_default_and_put_switched_games_back() {
     use omega_store::{core_for_platform, write_selected_core, Core, Platform};
     use omega_zero::options::OptionRow;
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
-    write_selected_core(d.path(), "Emerald", Core::Gpsp).unwrap();
+    write_selected_core(d.path(), "Emerald", Core::Mgba).unwrap();
     let mut a = boot(d.path());
     a.apply(Action::QuickMenu);
     while a.settings_row() != Some(omega_ui::SettingsRow::Gameplay) {
@@ -636,7 +636,7 @@ fn emulators_set_each_systems_default_and_put_switched_games_back() {
     assert_eq!(
         said,
         [
-            (OptionRow::DefaultCore(Platform::Gba), "MGBA".to_string()),
+            (OptionRow::DefaultCore(Platform::Gba), "GPSP".to_string()),
             (OptionRow::Switched(Platform::Gba), "1".to_string()),
             (OptionRow::DefaultCore(Platform::Snes), "SNES9X".to_string()),
             (OptionRow::Switched(Platform::Snes), "NONE".to_string()),
@@ -644,21 +644,21 @@ fn emulators_set_each_systems_default_and_put_switched_games_back() {
     );
 
     // the default moves the games not switched, and leaves the switched one where it is
-    press(&mut a, Btn::Right);
-    assert_eq!(a.option_text(OptionRow::DefaultCore(Platform::Gba)), "GPSP");
-    assert_eq!(
-        core_for_platform(d.path(), "Fusion", Platform::Gba),
-        Core::Gpsp
-    );
-    assert_eq!(a.option_text(OptionRow::Switched(Platform::Gba)), "NONE");
     press(&mut a, Btn::Left);
+    assert_eq!(a.option_text(OptionRow::DefaultCore(Platform::Gba)), "MGBA");
     assert_eq!(
         core_for_platform(d.path(), "Fusion", Platform::Gba),
         Core::Mgba
     );
+    assert_eq!(a.option_text(OptionRow::Switched(Platform::Gba)), "NONE");
+    press(&mut a, Btn::Right);
+    assert_eq!(
+        core_for_platform(d.path(), "Fusion", Platform::Gba),
+        Core::Gpsp
+    );
     assert_eq!(
         core_for_platform(d.path(), "Emerald", Platform::Gba),
-        Core::Gpsp
+        Core::Mgba
     );
 
     // A on Switched puts Emerald back on the default
@@ -668,7 +668,7 @@ fn emulators_set_each_systems_default_and_put_switched_games_back() {
     assert_eq!(a.option_text(OptionRow::Switched(Platform::Gba)), "NONE");
     assert_eq!(
         core_for_platform(d.path(), "Emerald", Platform::Gba),
-        Core::Mgba
+        Core::Gpsp
     );
     assert!(omega_store::read_selected_cores(d.path()).is_empty());
 

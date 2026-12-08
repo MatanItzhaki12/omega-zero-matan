@@ -177,7 +177,7 @@ fn x_draws_the_plain_shelf_on_a_game_boy_cart() {
     let after = shot(&pressed, &mut c, "gba-after-x");
     assert_eq!(
         pressed.core_picker(),
-        Some(Core::Mgba),
+        Some(Core::Gpsp),
         "X stopped opening the picker"
     );
     let n = changed(&after, &plain);

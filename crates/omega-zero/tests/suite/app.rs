@@ -953,8 +953,12 @@ fn both_b_and_menu_take_the_about_screen_back_to_settings() {
     }
 }
 
+/// On the shelf of GBA carts, the GBA's default set to mGBA: the core picker's tests start
+/// from its left socket, with gpSP's to hop to.
 fn on_shelf(stems: &[&str]) -> (tempfile::TempDir, App) {
-    booted_on_shelf(common::tmp_root_with_carts(stems))
+    let d = common::tmp_root_with_carts(stems);
+    omega_store::write_default_core(d.path(), Platform::Gba, Core::Mgba).unwrap();
+    booted_on_shelf(d)
 }
 
 fn on_shelf_gb(stems: &[&str]) -> (tempfile::TempDir, App) {
@@ -1009,6 +1013,13 @@ fn x_opens_no_picker_on_a_game_boy_cart() {
     let (picker, _, moved) = x_on(gba, gba_twin);
     assert_eq!(picker, Some(Core::Mgba), "X stopped opening the picker");
     assert!(moved, "the picker opened and the shelf drew the same frame");
+}
+
+#[test]
+fn a_gba_cart_runs_on_gpsp_unless_settings_say_otherwise() {
+    let (_d, mut app) = booted_on_shelf(common::tmp_root_with_carts(&["Emerald", "Zzz"]));
+    app.apply(Action::GbaDown(Btn::X));
+    assert_eq!(app.core_picker(), Some(Core::Gpsp));
 }
 
 #[test]
