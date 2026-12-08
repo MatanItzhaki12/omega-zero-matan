@@ -198,12 +198,12 @@ fn a_boot_straight_back_into_a_game_shows_no_logo() {
 fn a_first_boot_on_the_clock_shows_no_logo_then_nor_on_the_shelf_after_it() {
     let d = card(AppState::default());
     let (mut a, _) = app_booting_at(d.path(), CLOCK_IS_SET);
-    assert!(matches!(a.phase(), Phase::SetClock { .. }));
+    crate::common::setup_to_clock(&mut a);
     assert!(!a.boot_fades());
     a.set_boot_logo(LOGO, out_w(), out_h());
     a.update(FRAME);
     assert_eq!(a.boot_logo_alpha(), None);
-    a.confirm_clock();
+    crate::common::setup_from_clock(&mut a);
     a.update(FRAME);
     assert!(matches!(a.phase(), Phase::Shelf));
     assert!(logo(&a).is_none(), "the logo came up after the clock");

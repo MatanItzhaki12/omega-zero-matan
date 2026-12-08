@@ -482,7 +482,10 @@ fn opening_the_screen_never_looks_and_lists_only_the_paired_devices() {
     r.radio.forget_asked();
     r.press(Btn::A);
     r.tick(16);
-    assert_eq!(r.scans(), [], "opening the screen looked for devices");
+    assert!(
+        r.scans().is_empty(),
+        "opening the screen looked for devices"
+    );
     // the radio still knows the devices an earlier look found: only the paired ones are listed
     r.radio.say(status(&flows()));
     r.tick(16);
@@ -496,7 +499,10 @@ fn opening_the_screen_never_looks_and_lists_only_the_paired_devices() {
         "the list went stale"
     );
     r.answering(&flows(), 120_000);
-    assert_eq!(r.scans(), [], "the screen looked for devices by itself");
+    assert!(
+        r.scans().is_empty(),
+        "the screen looked for devices by itself"
+    );
     assert_eq!(r.names(), ["8BitDo SN30 Pro", "WH-1000XM4"]);
 }
 
@@ -576,7 +582,7 @@ fn x_waits_while_a_device_pairs_or_connects() {
     r.go_to("WH-1000XM4");
     r.press(Btn::A);
     r.press(Btn::X);
-    assert_eq!(r.scans(), [], "X looked while a device connected");
+    assert!(r.scans().is_empty(), "X looked while a device connected");
     let mut now = flows();
     now[1].connected = true;
     r.radio.say(done(connect(CANS), Ok(())));
@@ -616,7 +622,7 @@ fn leaving_stops_a_look_and_asks_nothing_more() {
     r.on_with(&flows());
     r.press(Btn::B);
     r.answering(&flows(), 1_000);
-    assert_eq!(r.scans(), [], "leaving stopped a look that was over");
+    assert!(r.scans().is_empty(), "leaving stopped a look that was over");
 }
 
 #[test]
@@ -631,9 +637,8 @@ fn switching_off_mid_look_ends_it_and_what_it_found() {
     assert!(!r.a.bluetooth().looking());
     r.radio.forget_asked();
     r.tick(LOOK_MS);
-    assert_eq!(
-        r.scans(),
-        [],
+    assert!(
+        r.scans().is_empty(),
         "the look was stopped after Bluetooth went down"
     );
     r.press(Btn::A);
@@ -876,7 +881,7 @@ fn a_on_a_found_device_pairs_trusts_and_connects_it() {
         Some("Keychron K3"),
         "the cursor did not follow the keyboard up the list"
     );
-    assert_eq!(r.scans(), [], "the pairing was followed by a look");
+    assert!(r.scans().is_empty(), "the pairing was followed by a look");
 }
 
 #[test]
@@ -894,9 +899,8 @@ fn a_pairing_ends_the_look_under_way() {
     assert!(!r.a.bluetooth().looking());
     assert!(r.notes().is_empty(), "{:?}", r.notes());
     r.tick(LOOK_MS);
-    assert_eq!(
-        r.scans(),
-        [],
+    assert!(
+        r.scans().is_empty(),
         "discovery was turned off again after the pairing"
     );
     assert_eq!(r.value_of("Keychron K3"), Some("PAIRING"));

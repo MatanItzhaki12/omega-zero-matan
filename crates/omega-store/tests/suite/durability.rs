@@ -746,6 +746,10 @@ fn the_state_file_keeps_its_keys_and_their_order() {
         "auto_backups=5\n",
         "shelf_by_play=0\n",
         "saves_by_play=0\n",
+        "friends=1\n",
+        "friends_online=1\n",
+        "friends_game=1\n",
+        "friend_toasts=1\n",
     ]
     .concat();
     assert_eq!(app_state_text(&AppState::default()), default);
@@ -832,6 +836,10 @@ fn the_state_file_keeps_its_keys_and_their_order() {
         "auto_backups=5\n",
         "shelf_by_play=0\n",
         "saves_by_play=0\n",
+        "friends=1\n",
+        "friends_online=1\n",
+        "friends_game=1\n",
+        "friend_toasts=1\n",
     ]
     .concat();
     assert_eq!(app_state_text(&s), sample);

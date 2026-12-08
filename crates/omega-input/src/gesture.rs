@@ -50,6 +50,8 @@ pub enum Action {
     Screenshot,
     /// SELECT+START on the shelf: the cart picked opened in the cart editor.
     CartEditor,
+    /// START and MENU together, either first: the friends list, on the shelf or over a game.
+    Friends,
     PowerPress,
     PowerTap,
     PowerHold,
@@ -130,6 +132,8 @@ pub struct Gestures {
     /// START and POWER are held together: the hold, once it fires, restarts rather than
     /// powers off.
     restart_armed: bool,
+    /// START made the friends chord with MENU: its release goes nowhere.
+    start_for_friends: bool,
     vol_up_at: Option<Millis>,
     vol_down_at: Option<Millis>,
     vol_up_ramp: Option<Millis>,
@@ -250,6 +254,15 @@ impl Gestures {
     fn down(&mut self, b: Btn, now: Millis) -> Vec<Action> {
         match b {
             Btn::Select => self.select_down(now),
+            // MENU under a held START opens the friends list; START, which the game had, is
+            // let go of, and neither button's release goes anywhere
+            Btn::Menu if self.start_held => {
+                self.start_held = false;
+                self.start_for_friends = true;
+                self.menu_down_at = None;
+                self.menu_last_tap = None;
+                vec![Action::Friends, Action::GbaUp(Btn::Start)]
+            }
             Btn::Menu => self.menu_down(now),
             // POWER held under a held START restarts once the hold fires, as POWER held alone
             // powers off: START, which the game had, is let go of, and its release goes nowhere
@@ -273,6 +286,14 @@ impl Gestures {
                 self.restart_armed = true;
                 self.start_for_power = true;
                 Vec::new()
+            }
+            // START under a held MENU, before its hold ejects: the friends list, and neither
+            // button's release goes anywhere
+            Btn::Start if self.menu_down_at.is_some() && !self.menu_eject_fired => {
+                self.menu_down_at = None;
+                self.menu_last_tap = None;
+                self.start_for_friends = true;
+                vec![Action::Friends]
             }
             Btn::VolUp | Btn::VolDown => self.volume_press(b, now),
             Btn::L2 if self.keys.touch_l2 => vec![Action::GbaDown(Btn::L2)],
@@ -306,6 +327,10 @@ impl Gestures {
             Btn::Lid => vec![Action::LidOpen],
             Btn::Start if self.start_for_power => {
                 self.start_for_power = false;
+                Vec::new()
+            }
+            Btn::Start if self.start_for_friends => {
+                self.start_for_friends = false;
                 Vec::new()
             }
             // a START that made the cart editor's chord ends it, and goes nowhere
@@ -620,8 +645,8 @@ impl Gestures {
     }
 }
 
-/// The chord bits of SELECT+L2 and SELECT+R2, held for as long as the shoulder is.
 /// The bit SELECT+START's chord holds while START is down.
 const CART_EDITOR_CHORD: u16 = 4096;
+/// The chord bits of SELECT+L2 and SELECT+R2, held for as long as the shoulder is.
 const L2_CHORD: u16 = 128;
 const R2_CHORD: u16 = 256;

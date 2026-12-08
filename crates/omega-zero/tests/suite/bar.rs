@@ -925,6 +925,7 @@ fn the_first_boot_clock_offers_only_confirm() {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     let (mut a, _) = app_booting_at(d.path(), CLOCK_IS_SET);
     fake_bar(&mut a);
+    crate::common::setup_to_clock(&mut a);
     assert!(
         matches!(
             a.phase(),

@@ -863,3 +863,52 @@ fn select_and_start_open_the_cart_editor_on_the_shelf_alone() {
     );
     assert!(!pressed.contains(&CartEditor));
 }
+
+/// START and MENU together open the friends list, either first. START, which the game was
+/// handed, is let go of; neither release goes on to the game or opens the menu.
+#[test]
+fn start_and_menu_open_the_friends_list_either_way_round() {
+    let mut g = Gestures::new();
+    assert_eq!(g.feed(Down(Btn::Start), 0), vec![GbaDown(Btn::Start)]);
+    assert_eq!(g.feed(Down(Menu), 60), vec![Friends, GbaUp(Btn::Start)]);
+    assert!(
+        g.feed(Up(Menu), 120).is_empty(),
+        "MENU's release opened the menu"
+    );
+    assert!(
+        g.feed(Up(Btn::Start), 140).is_empty(),
+        "START was let go of twice"
+    );
+    assert!(
+        g.tick(MENU_HOLD_MS + 500).is_empty(),
+        "the menu's hold ejected"
+    );
+
+    let mut g = Gestures::new();
+    assert!(g.feed(Down(Menu), 0).is_empty());
+    assert_eq!(g.feed(Down(Btn::Start), 80), vec![Friends]);
+    assert!(
+        g.feed(Up(Btn::Start), 120).is_empty(),
+        "the game got START's release"
+    );
+    assert!(
+        g.feed(Up(Menu), 150).is_empty(),
+        "MENU's release opened the menu"
+    );
+    assert!(
+        g.tick(MENU_HOLD_MS + 500).is_empty(),
+        "the menu's hold ejected"
+    );
+}
+
+/// START after MENU's hold has ejected the game is START again.
+#[test]
+fn start_after_the_menus_hold_ejected_is_only_start() {
+    let mut g = Gestures::new();
+    assert!(g.feed(Down(Menu), 0).is_empty());
+    assert_eq!(g.tick(MENU_HOLD_MS), vec![Eject]);
+    assert_eq!(
+        g.feed(Down(Btn::Start), MENU_HOLD_MS + 50),
+        vec![GbaDown(Btn::Start)]
+    );
+}

@@ -11,6 +11,7 @@ use crate::label_sync::{
     Account, LabelJob, LabelJobs, LabelNews, Quota, SyncFail, Tally, Want, Who,
 };
 use crate::list_view::{LegendHint, ListView, RowLabel, RowValue, ViewRow};
+use crate::screens::keyboard::Typed;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SyncState {
@@ -328,31 +329,13 @@ impl LabelsScreen {
         let Some(t) = &mut self.typing else {
             return;
         };
-        let keys = &mut t.keys;
-        let mut submit = false;
-        match action {
-            Action::GbaDown(Btn::Up) => keys.up(),
-            Action::GbaDown(Btn::Down) => keys.down(),
-            Action::GbaDown(Btn::Left) => keys.left(),
-            Action::GbaDown(Btn::Right) => keys.right(),
-            Action::GbaDown(Btn::A) => submit = keys.press(),
-            Action::GbaDown(Btn::B) if keys.text.is_empty() => {
-                self.typing = None;
-                return;
-            }
-            Action::GbaDown(Btn::B) => keys.delete(),
-            Action::GbaDown(Btn::X) => keys.shift(),
-            Action::GbaDown(Btn::Y) => keys.type_char(' '),
-            Action::GbaDown(Btn::L1 | Btn::R1) => keys.symbols(),
-            Action::GbaDown(Btn::Start) => submit = true,
-            Action::QuickMenu => {
+        match crate::screens::keyboard::type_key(&mut t.keys, action) {
+            Typed::Submit if !t.keys.text.is_empty() => {}
+            Typed::Cancel => {
                 self.typing = None;
                 return;
             }
             _ => return,
-        }
-        if !submit || t.keys.text.is_empty() {
-            return;
         }
         let typed = std::mem::take(&mut t.keys.text);
         match t.step {

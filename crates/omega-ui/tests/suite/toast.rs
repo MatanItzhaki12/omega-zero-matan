@@ -252,3 +252,16 @@ fn a_toast_takes_the_gauges_place() {
         "the gauge is still drawn underneath the toast"
     );
 }
+
+#[test]
+fn a_note_is_a_toast_without_its_header_and_as_wide_as_its_words() {
+    use omega_ui::kit::toast::{note_face, note_width, NOTE_H};
+    let pal = palette(0);
+    let short = note_face("Dana is online", pal);
+    let long = note_face("Dana: Pokemon Emerald", pal);
+    assert_eq!((short.w, short.h), (note_width("Dana is online"), NOTE_H));
+    assert!(long.w > short.w, "a longer line made no wider a note");
+}
+
+// a note sits in a corner of a game: it is smaller than a toast, header and all
+const _: () = assert!(omega_ui::kit::toast::NOTE_H < TOAST_H);

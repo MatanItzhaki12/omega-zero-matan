@@ -4,7 +4,7 @@
 use super::*;
 
 impl App {
-    pub(super) fn open_game_menu(&mut self) {
+    pub(crate) fn open_game_menu(&mut self) {
         if self.game_menu.is_some() {
             return;
         }
@@ -242,7 +242,7 @@ impl App {
     }
 
     /// PLAY set to Online or Local. Online is the cable's: the adapter's games go back to it.
-    pub(super) fn set_link_online(&mut self, online: bool) {
+    pub(crate) fn set_link_online(&mut self, online: bool) {
         if online && self.link_hardware != LinkKind::Cable {
             self.switch_hardware();
         }
@@ -302,7 +302,7 @@ impl App {
     }
 
     /// The link to `room` started, with the password given for it.
-    pub(super) fn join_room(&mut self, room: crate::netplay_lobby::Room) {
+    pub(crate) fn join_room(&mut self, room: crate::netplay_lobby::Room) {
         self.pending_join = Some(room.clone());
         self.online_room = Some(room);
         self.pick_link(LinkRow::Join);
@@ -316,24 +316,13 @@ impl App {
             return;
         };
         let field = *field;
-        let mut submit = false;
-        match action {
-            Action::GbaDown(Btn::Up) => keys.up(),
-            Action::GbaDown(Btn::Down) => keys.down(),
-            Action::GbaDown(Btn::Left) => keys.left(),
-            Action::GbaDown(Btn::Right) => keys.right(),
-            Action::GbaDown(Btn::A) => submit = keys.press(),
-            Action::GbaDown(Btn::B) if keys.text.is_empty() => self.link_typing = None,
-            Action::GbaDown(Btn::B) => keys.delete(),
-            Action::GbaDown(Btn::X) => keys.shift(),
-            Action::GbaDown(Btn::Y) => keys.type_char(' '),
-            Action::GbaDown(Btn::L1 | Btn::R1) => keys.symbols(),
-            Action::GbaDown(Btn::Start) => submit = true,
-            Action::GameMenu | Action::QuickMenu => self.link_typing = None,
-            _ => {}
-        }
-        if !submit {
-            return;
+        match crate::screens::keyboard::type_key(keys, action) {
+            crate::screens::keyboard::Typed::Submit => {}
+            crate::screens::keyboard::Typed::Cancel => {
+                self.link_typing = None;
+                return;
+            }
+            _ => return,
         }
         let Some((_, keys)) = self.link_typing.take() else {
             return;
@@ -357,7 +346,7 @@ impl App {
 
     /// A on a link through RetroArch's netplay: hosting opens a room straight away; joining
     /// goes to the address typed, under ADVANCED online, or lists the rooms open first.
-    pub(super) fn pick_netplay(&mut self, role: LinkRow) {
+    pub(crate) fn pick_netplay(&mut self, role: LinkRow) {
         if !self.online() {
             let now = self.now();
             self.game_menu = Some(GameMenu::Failed {
@@ -421,7 +410,7 @@ impl App {
     }
 
     /// The ROOMS panel, the lobby or this network asked for the rooms open.
-    pub(super) fn list_rooms(&mut self) {
+    pub(crate) fn list_rooms(&mut self) {
         self.online_rooms.clear();
         self.rooms_failed = false;
         self.rooms_fetch = Some(match self.going_lan() {
@@ -452,8 +441,12 @@ impl App {
                         )
                     });
                     self.online_rooms = rooms;
+                    self.join_listed_friend_room();
                 }
-                Err(()) => self.rooms_failed = true,
+                Err(()) => {
+                    self.rooms_failed = true;
+                    self.friends_joining = None;
+                }
             }
         }
     }
@@ -486,13 +479,13 @@ impl App {
 
     /// What starts a link as `role`: through RetroArch's netplay, online or on this network,
     /// when the link screen says so; else nearby, over the handhelds' own radio.
-    pub(super) fn link_starter(&self, role: LinkRow) -> LinkStarter {
+    pub(crate) fn link_starter(&self, role: LinkRow) -> LinkStarter {
         use crate::link_start::OnlineJob;
         if !self.via_netplay() {
             return LinkStarter::spawn(role.role(), link_port());
         }
         let nick = self.online_name();
-        let password = self.state.online_password.clone();
+        let password = self.hosting_password();
         let cart = self.seated_cart();
         let game = cart
             .map(|c| c.stem.clone())
@@ -620,7 +613,7 @@ impl App {
         }
     }
 
-    pub(super) fn close_game_menu(&mut self) {
+    pub(crate) fn close_game_menu(&mut self) {
         self.game_menu = None;
         self.link_typing = None;
         self.link_field = crate::link_screen::LinkField::Role;

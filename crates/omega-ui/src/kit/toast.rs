@@ -115,3 +115,36 @@ pub fn toast_face(label: &str, text: &str, pal: &Palette) -> UndoFace {
     ink(&mut face, &letters(text, ADVANCE), x, y, pal.cream);
     face
 }
+
+/// How tall a note is: the panel's stripe, a frame line and the well's shadow line round a well
+/// holding one line, as a toast's body without its header.
+pub const NOTE_H: u32 = 1 + 2 + WELL_TOP + LINE + WELL_BOTTOM + 2 + 1;
+
+/// How wide a note saying `text` is.
+pub fn note_width(text: &str) -> u32 {
+    1 + 1 + 1 + WELL_SIDE + text_width(text) + WELL_SIDE + 1 + 1 + 1
+}
+
+/// A note: a toast's body alone, one line in its well with no header, small enough to sit in a
+/// corner of a game without hiding it, as a friend coming online is told.
+pub fn note_face(text: &str, pal: &Palette) -> UndoFace {
+    let (w, h) = (note_width(text), NOTE_H);
+    let mut face = blank(w, h);
+    let (wi, hi) = (w as i32, h as i32);
+    nine_slice(
+        &mut face,
+        &mirror(&PANEL),
+        [0, 0, wi, hi],
+        [1; 4],
+        [1; 4],
+        pal,
+    );
+    let body = [2, 2, wi - 4, hi - 4];
+    nine_slice(&mut face, &mirror(&WELL), body, [1; 4], [1; 4], pal);
+    let (x, y) = (
+        body[0] + 1 + WELL_SIDE as i32,
+        body[1] + 1 + WELL_TOP as i32,
+    );
+    ink(&mut face, &letters(text, ADVANCE), x, y, pal.cream);
+    face
+}

@@ -91,7 +91,8 @@ pub struct AppState {
     pub borders: bool,
     /// Each present shows the frame after the one the game is at.
     pub run_ahead: bool,
-    /// The name shown in online rooms, as typed; empty for the one made up for it.
+    /// The handheld's name, as the first boot or Settings › Friends set it: shown to friends and
+    /// in online rooms. Empty for one made up for it.
     pub online_name: String,
     /// The relay an online room is opened through, by its place in RetroArch's list.
     pub relay: u8,
@@ -148,6 +149,14 @@ pub struct AppState {
     pub shelf_by_play: bool,
     /// The same for the games Saves lists under each system.
     pub saves_by_play: bool,
+    /// Friends: the friends list is kept up over the network, Settings › Friends.
+    pub friends: bool,
+    /// Friends see this handheld online; off, it shows offline to them.
+    pub friends_online: bool,
+    /// Friends see the game being played.
+    pub friends_game: bool,
+    /// A small toast says when a friend comes online or starts a game.
+    pub friend_toasts: bool,
 }
 
 /// How many automatic backups a game may keep, as Saves › Auto Backup steps them: none, or
@@ -230,6 +239,10 @@ impl Default for AppState {
             auto_backups: AUTO_BACKUPS_DEFAULT,
             shelf_by_play: false,
             saves_by_play: false,
+            friends: true,
+            friends_online: true,
+            friends_game: true,
+            friend_toasts: true,
         }
     }
 }
@@ -563,6 +576,10 @@ const FIELDS: &[Field] = &[
     ),
     flag!("shelf_by_play", shelf_by_play),
     flag!("saves_by_play", saves_by_play),
+    flag!("friends", friends),
+    flag!("friends_online", friends_online),
+    flag!("friends_game", friends_game),
+    flag!("friend_toasts", friend_toasts),
 ];
 
 fn menu_volume(value: &str) -> Option<u8> {

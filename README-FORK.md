@@ -21,6 +21,8 @@ full: what it does, its defaults, and the files it keeps on the card.
 - [Link play: nearby, on the LAN and online](#link-play-nearby-on-the-lan-and-online)
 - [Saves and Save Backup](#saves-and-save-backup)
 - [RetroAchievements](#retroachievements)
+- [Friends](#friends)
+- [First boot](#first-boot)
 - [Files on the card](#files-on-the-card)
 - [Building and installing](#building-and-installing) (and [developing](DEVELOPING.md))
 - [Credits and licences](#credits-and-licences)
@@ -42,7 +44,8 @@ you are on.
 | **L2** | Back to the shelf's first cart |
 | **R2** | A cart picked at random |
 | **Y** | Add the cart to Favorites, or take it off |
-| **START** | Pick the core, on GBA and SNES carts (X still works too) |
+| **START** | Pick the core, on GBA and SNES carts, as START is let go (X still works too) |
+| **START + MENU** | The friends list (see [Friends](#friends)) |
 | **X on Recents** | Take the game off Recents, as on Slot; it stays on its own shelf |
 | **MENU** | Settings |
 | SELECT | CONTROLS |
@@ -100,6 +103,7 @@ is made. ▲ ▼ move between the rows, ◀ ▶ change the one lit, **A on Save*
 | Hold L2 | The DS's touch cursor: the D-pad moves it, A touches (rather than rewind) |
 | Tap / hold POWER | Sleep / power off |
 | START while holding POWER | Restart |
+| **START + MENU** | The friends list, the game paused under it |
 
 ## Menu sounds and music
 
@@ -163,8 +167,8 @@ only a few rows, Slot's extra settings live in panels that its rows open.
 [Updating on the console](#updating-on-the-console)). Its panel is as tall as its rows, so it
 closes up on a handheld with no Wi-Fi or Bluetooth.
 
-**CONFIGS** (under it): Display ›, Gameplay ›, Shelf ›, RetroAchievements ›, Saves › (see
-[Saves and Save Backup](#saves-and-save-backup)).
+**CONFIGS** (under it): Display ›, Gameplay ›, Shelf ›, RetroAchievements ›, Friends › (see
+[Friends](#friends)), Saves › (see [Saves and Save Backup](#saves-and-save-backup)).
 
 **DISPLAY ›** holds how games are drawn, as the in-game menu's DISPLAY page does, with the same
 rows, notes and values: Screen Filter, Game Boy Palette, Color Correction, Frame Blending,
@@ -580,6 +584,8 @@ there:
 | omega-zero's state, Recents, Favorites, the note of a game starting | `omega-card`, in order, the newest of each file only; powering off and restarting wait for it, and nothing else does. Tests write at once |
 | Wi-Fi, Bluetooth, headphones, SSH, Save Backup, updates | Their own worker threads |
 | RetroAchievements: hashing, the network, taking in answers | `omega-cheevos-hash`, `omega-cheevos-net`, `omega-cheevos-answers` |
+| Friends: the relays, sealing and opening, the list | `omega-friends` |
+| First boot's look-up of the date, time and zone | `omega-net-time` |
 
 Each frame's animations step by the time between the last two frames the panel showed, as
 their swaps returned, rather than by when the frame began, which moves with how long recent
@@ -597,6 +603,66 @@ where a slow frame's time went, so a hitch can be found without a debugger:
   RetroAchievements' client that held it, or waited for it, 50 ms or more;
 - `cheevos: N ms: …`, what rcheevos warns of, and why a request to the site failed, as curl
   says, timed from omega-zero's start.
+
+## Friends
+
+START and MENU together, either first, open the friends list over the shelf or a game (the game
+pauses under it). B, or the chord again, puts it away.
+
+- **Add Friend** is on top, its note saying your own friend code (as `K7Q2M-9XDA4`). A opens the
+  keyboard for a friend's code; dashes and spaces may be typed or left out, and O and I read as
+  0 and 1. The other handheld has a request to answer: A accepts, X declines. Only one of you
+  types a code.
+- Each friend shows what they are doing: the game they play, ONLINE, OFFLINE, or INVITES YOU.
+  A on a friend opens their panel:
+  - **Join**, while they host a room: their game is put in, the one in play taken out first,
+    and their room joined with its password.
+  - **Invite**, while you play a game with online link play (gpSP's): a room is opened with a
+    password made up for it and they are asked in. Their list says INVITES YOU, and Join takes
+    them in.
+  - **Launch Their Game**: their game put in, when it is on this handheld too.
+  - **Remove Friend**, asked first: they are taken off both lists, and what you play is sealed
+    with a new key they do not have.
+- When a friend comes online or starts a game, a small toast says so in the bottom corner, at
+  most once in five minutes for each friend.
+
+**Settings › Friends ›**
+
+| Row | Choices | Default |
+|---|---|---|
+| Friends | On, Off | On |
+| Name | The name friends and online rooms see: A types it | |
+| Friend Code | Yours, for friends to type | |
+| Show Online | On, Off: off, friends see you as offline | On |
+| Show Game | On, Off: whether friends see what you play | On |
+| Friend Toasts | On, Off | On |
+
+### How it works
+
+There is no omega-zero server. Each handheld makes itself a key (`Config/friends/key`) and talks
+through public [Nostr](https://nostr.com) relays (relay.damus.io, nos.lol, relay.primal.net,
+relay.nostr.band; two at a time, the next when one fails). The friend code is the first 50 bits
+of the key's hash. Its name is published openly with its code, so a code can be looked up; what
+it plays, and whether it is online, is sealed (NIP-44) with a key only its friends are given,
+and the letters between two handhelds (a request, its answer, an invite) are sealed between the
+two. Online, a handheld says it is there every two minutes; a friend not heard from for five and
+a half is shown offline. Nothing is sent while friends is off or no network is joined.
+
+## First boot
+
+The first time omega-zero starts, before the shelf:
+
+1. **NETWORK**, with Wi-Fi and network time switched on: join a network, or A on **CONTINUE
+   OFFLINE**.
+2. With a network joined, **DATE & TIME** waits up to ten seconds for the network's date, time
+   and time zone (one request to ip-api.com, which sees only the handheld's address) and skips
+   the clock when they come. Otherwise, and offline, the clock asks.
+3. Online, **RETROACHIEVEMENTS** offers **Sign In** (the user name, then the password, as in
+   Settings) or **Skip**.
+4. **YOUR NAME**: the RetroAchievements user's, or `omega-zero`. A on Continue keeps it; A on
+   Name types another. It is kept once, for online rooms and friends alike.
+
+None of the steps goes back, and B does nothing on them. Settings changes each later.
 
 ## Files on the card
 
@@ -616,6 +682,8 @@ where a slow frame's time went, so a hitch can be found without a debugger:
 | `System/omega-zero.previous` | The omega-zero an update replaced, to go back to |
 | `Screenshots/<system>/` | SELECT + X's pictures, `<game> <date>_<time>.png` |
 | `Labels/cart_shell.txt` | Cart shells as Slot and Cart Studio write them |
+| `Config/friends/key` | The handheld's friends key, readable only by root |
+| `Config/friends/friends.json` | Friends, requests either way, and the key what it plays is sealed with |
 
 New keys in `Config/omega-zero.state`. A card from before this fork reads each one as its default.
 
@@ -635,6 +703,7 @@ New keys in `Config/omega-zero.state`. A card from before this fork reads each o
 | `backup_host`, `backup_name`, `backup_user`, `backup_password`, `backup_share`, `backup_dir` | Save Backup's NAS, its name, user, password, share and folder |
 | `shelf`, `picked`, `picked_platform` | The shelf and the game the shelf was on when the handheld went off |
 | `menu_sounds`, `menu_music` | `1`, `0` |
+| `friends`, `friends_online`, `friends_game`, `friend_toasts` | `1`, `0`: Settings › Friends |
 | `ds_screen`, `ds_layout`, `ds_fulldex`, `ds_cursor` | A DS game's Picture (`actual`, `fit`, `stretch`), Screens (`focus`, `picture`, `stacked`, `side-by-side`; `one-screen` from before reads as `focus`), Fulldex (`1`, `0`) and Touch Cursor (`hold`, `toggle`), where a game was not set for itself; each game's own in `Config/video_mode.ini`, `Config/ds_layout.ini`, `Config/ds_fulldex.ini` (`on`, `off`) and `Config/psp_stick.ini` |
 | `menu_sounds_volume`, `menu_music_volume` | `1` to `10` |
 | `test_updates` | `1` for Settings' Update to take test builds, `0` for releases |

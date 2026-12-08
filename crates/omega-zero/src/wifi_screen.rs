@@ -5,6 +5,7 @@ use omega_input::{Action, Btn, Millis};
 use omega_ui::network::{network_window, networks_shown};
 use omega_ui::Keyboard;
 
+use crate::screens::keyboard::{type_key, Typed};
 use crate::wifi::{
     bars, passphrase_ok, shown, AskFail, Saved, Seen, Status, WifiJob, WifiJobs, WifiNews,
     GLANCE_MS, JOIN_TIMEOUT_MS, REFRESH_MS,
@@ -475,6 +476,8 @@ fn noted(ssid: &[u8]) -> String {
 /// reorders the list leaves the cursor on the same network.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Sel {
+    /// First boot's CONTINUE OFFLINE: on to the clock without a network.
+    Offline,
     Wifi,
     Clock,
     Ssh,
@@ -496,7 +499,7 @@ impl Topic {
             Sel::Wifi => Some(Topic::Wifi),
             Sel::Clock => Some(Topic::Time),
             Sel::Ssh => Some(Topic::Ssh),
-            Sel::Network(_) => None,
+            Sel::Offline | Sel::Network(_) => None,
         }
     }
 
@@ -527,6 +530,9 @@ pub struct WifiScreen {
     /// The first network in view, in a list longer than its panel.
     pub first: usize,
     pub typing: Option<Typing>,
+    /// First boot's: CONTINUE OFFLINE over Wi-Fi and the networks, no network time or SSH,
+    /// and no going back.
+    pub setup: bool,
 }
 
 impl Default for WifiScreen {
@@ -536,6 +542,7 @@ impl Default for WifiScreen {
             at: 0,
             first: 0,
             typing: None,
+            setup: false,
         }
     }
 }
@@ -548,6 +555,8 @@ pub enum Outcome {
     Info(Topic),
     /// Switch SSH on or off.
     SwitchSsh(bool),
+    /// First boot goes on without a network.
+    Offline,
 }
 
 /// A row of the NETWORK panel, as a kit row shows it.
@@ -595,11 +604,25 @@ pub struct NetworkView {
 }
 
 impl WifiScreen {
+    /// First boot's: CONTINUE OFFLINE lit, with Wi-Fi on.
+    pub fn for_setup() -> Self {
+        WifiScreen {
+            sel: Sel::Offline,
+            setup: true,
+            ..WifiScreen::default()
+        }
+    }
+
     fn rows(&self, wifi: &Wifi) -> Vec<Sel> {
-        let mut rows = vec![Sel::Wifi];
+        let mut rows = match self.setup {
+            true => vec![Sel::Offline, Sel::Wifi],
+            false => vec![Sel::Wifi],
+        };
         if wifi.enabled() {
-            rows.push(Sel::Clock);
-            rows.push(Sel::Ssh);
+            if !self.setup {
+                rows.push(Sel::Clock);
+                rows.push(Sel::Ssh);
+            }
             rows.extend(wifi.entries().into_iter().map(|e| Sel::Network(e.ssid)));
         }
         rows
@@ -640,7 +663,9 @@ impl WifiScreen {
         let at = self.settle(&rows, wifi);
         let mut outcome = Outcome::Stay;
         match action {
+            Action::GbaDown(Btn::B) | Action::QuickMenu if self.setup => {}
             Action::GbaDown(Btn::B) | Action::QuickMenu => return Outcome::Close,
+            Action::GbaDown(Btn::A) if self.sel == Sel::Offline => return Outcome::Offline,
             Action::GbaDown(Btn::Up) => self.sel = rows[(at + rows.len() - 1) % rows.len()].clone(),
             Action::GbaDown(Btn::Down) => self.sel = rows[(at + 1) % rows.len()].clone(),
             Action::GbaDown(Btn::Left | Btn::Right | Btn::A) if self.sel == Sel::Wifi => {
@@ -654,7 +679,7 @@ impl WifiScreen {
             }
             Action::GbaDown(Btn::A) => self.pick(wifi, now),
             // on NETWORK's rows Y opens the row's panel, on a saved network it forgets it
-            Action::GbaDown(Btn::Y) => match Topic::of(&self.sel) {
+            Action::GbaDown(Btn::Y) => match Topic::of(&self.sel).filter(|_| !self.setup) {
                 Some(topic) => return Outcome::Info(topic),
                 None => {
                     if let Some(id) = self.entry(wifi).and_then(|e| e.saved) {
@@ -694,32 +719,18 @@ impl WifiScreen {
         let Some(t) = &mut self.typing else {
             return;
         };
-        let keys = &mut t.keys;
-        let mut submit = false;
-        match action {
-            Action::GbaDown(Btn::Up) => keys.up(),
-            Action::GbaDown(Btn::Down) => keys.down(),
-            Action::GbaDown(Btn::Left) => keys.left(),
-            Action::GbaDown(Btn::Right) => keys.right(),
-            Action::GbaDown(Btn::A) => submit = keys.press(),
-            Action::GbaDown(Btn::B) if keys.text.is_empty() => {
-                self.typing = None;
-                return;
-            }
-            Action::GbaDown(Btn::B) => keys.delete(),
-            Action::GbaDown(Btn::X) => keys.shift(),
-            Action::GbaDown(Btn::Y) => keys.type_char(' '),
-            Action::GbaDown(Btn::L1 | Btn::R1) => keys.symbols(),
-            Action::GbaDown(Btn::Start) => submit = true,
-            Action::QuickMenu => {
-                self.typing = None;
-                return;
-            }
-            _ => return,
+        let typed = type_key(&mut t.keys, action);
+        if typed == Typed::Ignored {
+            return;
         }
         t.refused = false;
-        if !submit {
-            return;
+        match typed {
+            Typed::Cancel => {
+                self.typing = None;
+                return;
+            }
+            Typed::Submit => {}
+            _ => return,
         }
         if !passphrase_ok(&t.keys.text) {
             t.refused = true;
@@ -739,7 +750,7 @@ impl WifiScreen {
 
     /// Whether Y opens a panel: the cursor is on one of NETWORK's rows.
     pub fn informs(&self) -> bool {
-        Topic::of(&self.sel).is_some()
+        Topic::of(&self.sel).is_some() && !self.setup
     }
 
     /// What the modal shows, with SSH `ssh_on` or not.
@@ -764,6 +775,12 @@ impl WifiScreen {
                     value: on_off(ssh_on),
                     carets: true,
                     opens: false,
+                },
+                Sel::Offline => SettingLine {
+                    label: "CONTINUE OFFLINE",
+                    value: None,
+                    carets: false,
+                    opens: true,
                 },
                 _ => SettingLine {
                     label: "WI-FI",

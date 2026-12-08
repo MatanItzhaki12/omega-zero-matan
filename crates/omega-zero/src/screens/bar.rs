@@ -169,6 +169,9 @@ pub fn actions_on(phase: &Phase) -> Option<Actions> {
         Phase::SetClock {
             from_menu: false, ..
         } => Some(Actions::Confirm),
+        // first boot's steps have no going back
+        Phase::Network(screen) if screen.setup => Some(Actions::Confirm),
+        Phase::Options(screen) if screen.page.is_setup() => Some(Actions::Confirm),
         Phase::Settings { .. }
         | Phase::Controls
         | Phase::Network(_)
@@ -297,6 +300,8 @@ impl App {
     /// The actions the bar shows on `screen`, or with None on the screen POWER was held on.
     fn actions_over(&self, screen: Option<PowerScreen>) -> Option<Actions> {
         match screen {
+            // the friends list, on the shelf or over a game, is a menu like any other
+            None if self.friends_menu().is_some() => Some(Actions::Menu),
             None => actions_on(&self.phase),
             Some(PowerScreen::Menu(_)) => Some(Actions::Menu),
             Some(PowerScreen::Going(_)) => None,

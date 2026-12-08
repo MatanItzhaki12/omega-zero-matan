@@ -24,6 +24,7 @@ use omega_ui::{Draw, Keyboard, QuickValue, Toast, UndoFace};
 
 use crate::app::{App, Phase};
 use crate::nav::Dir;
+use crate::screens::keyboard::{type_key, Typed};
 use crate::screens::lone::{notes, notes_height, over, rows_height, Lone, NOTE_GAP, NOTE_X};
 use crate::screens::settings::{ff_next, SettingsRow};
 
@@ -71,6 +72,14 @@ pub enum OptionsPage {
     Sound,
     /// How DS games show their two screens and touch the touch screen, opened from GAMEPLAY.
     Ds,
+    /// Friends on or off, the handheld's name and friend code, and what friends see of it,
+    /// opened from CONFIGS.
+    Friends,
+    /// First boot's (setup.rs): waiting for the network's time, signing in to
+    /// RetroAchievements or not, and the handheld's name.
+    SetupTime,
+    SetupCheevos,
+    SetupName,
 }
 
 /// The systems with more than one core to run on, so a default to pick.
@@ -86,6 +95,14 @@ impl OptionsPage {
                 | OptionsPage::GameSaves
                 | OptionsPage::SaveMenu
                 | OptionsPage::StatesMenu
+        )
+    }
+
+    /// One of first boot's steps, which B never leaves.
+    pub fn is_setup(self) -> bool {
+        matches!(
+            self,
+            OptionsPage::SetupTime | OptionsPage::SetupCheevos | OptionsPage::SetupName
         )
     }
 
@@ -109,6 +126,10 @@ impl OptionsPage {
             OptionsPage::Headphones => "HEADPHONES",
             OptionsPage::Sound => "SOUND",
             OptionsPage::Ds => "NINTENDO DS",
+            OptionsPage::Friends => "FRIENDS",
+            OptionsPage::SetupTime => "DATE & TIME",
+            OptionsPage::SetupCheevos => "RETROACHIEVEMENTS",
+            OptionsPage::SetupName => "YOUR NAME",
         }
     }
 
@@ -139,6 +160,17 @@ impl OptionsPage {
                 OptionRow::Emulators,
             ],
             OptionsPage::Online => &[OptionRow::OnlineName, OptionRow::Relay],
+            OptionsPage::Friends => &[
+                OptionRow::FriendsOn,
+                OptionRow::OnlineName,
+                OptionRow::FriendCode,
+                OptionRow::FriendsOnline,
+                OptionRow::FriendsGame,
+                OptionRow::FriendToasts,
+            ],
+            OptionsPage::SetupTime => &[OptionRow::SetupTime],
+            OptionsPage::SetupCheevos => &[OptionRow::SetupSignIn, OptionRow::SetupSkip],
+            OptionsPage::SetupName => &[OptionRow::OnlineName, OptionRow::SetupDone],
             OptionsPage::Ds => &[
                 OptionRow::DsFulldex,
                 OptionRow::DsLayout,
@@ -205,6 +237,9 @@ impl OptionsPage {
             | OptionsPage::Ds => SettingsRow::Gameplay,
             OptionsPage::Shelf | OptionsPage::Sound => SettingsRow::Shelf,
             OptionsPage::Achievements => SettingsRow::Achievements,
+            OptionsPage::Friends => SettingsRow::Friends,
+            OptionsPage::SetupTime | OptionsPage::SetupName => SettingsRow::DateTime,
+            OptionsPage::SetupCheevos => SettingsRow::Achievements,
             OptionsPage::Saves
             | OptionsPage::SavesGames
             | OptionsPage::GameSaves
@@ -238,6 +273,10 @@ impl OptionsPage {
             | OptionsPage::Gameplay
             | OptionsPage::Shelf
             | OptionsPage::Achievements
+            | OptionsPage::Friends
+            | OptionsPage::SetupTime
+            | OptionsPage::SetupCheevos
+            | OptionsPage::SetupName
             | OptionsPage::Saves
             | OptionsPage::Headphones => None,
         }
@@ -362,6 +401,31 @@ pub enum OptionRow {
     FolderItem(u16),
     /// A row of HEADPHONES.
     Hp(crate::headphones_menu::HpRow),
+    /// FRIENDS in Settings: friends on or off, the handheld's friend code, whether friends see
+    /// it online and the game it plays, and the toasts of theirs.
+    FriendsOn,
+    FriendCode,
+    FriendsOnline,
+    FriendsGame,
+    FriendToasts,
+    /// The friends list: Add Friend, a request to answer, a friend by their place among those
+    /// shown, and one asked who has not answered yet.
+    FriendAdd,
+    FriendRequest(u16),
+    Friend(u16),
+    FriendAsked(u16),
+    /// A friend's own panel: join their room, invite them to yours, put in their game, and
+    /// remove them.
+    FriendJoin,
+    FriendInvite,
+    FriendPlay,
+    FriendRemove,
+    /// First boot's: the network's time waited for, Sign In and Skip on RETROACHIEVEMENTS,
+    /// and Continue under the name.
+    SetupTime,
+    SetupSignIn,
+    SetupSkip,
+    SetupDone,
 }
 
 impl OptionRow {
@@ -396,6 +460,9 @@ impl OptionRow {
                 | OptionRow::NasAddress
                 | OptionRow::FolderNew
                 | OptionRow::FolderItem(_)
+                | OptionRow::FriendAdd
+                | OptionRow::Friend(_)
+                | OptionRow::SetupSignIn
         )
     }
 
@@ -421,6 +488,16 @@ impl OptionRow {
                     | OptionRow::GameState(_)
                     | OptionRow::GameNoStates
                     | OptionRow::GameBackupsHeading
+                    | OptionRow::FriendCode
+                    | OptionRow::FriendRequest(_)
+                    | OptionRow::FriendAsked(_)
+                    | OptionRow::FriendJoin
+                    | OptionRow::FriendInvite
+                    | OptionRow::FriendPlay
+                    | OptionRow::FriendRemove
+                    | OptionRow::SetupTime
+                    | OptionRow::SetupSkip
+                    | OptionRow::SetupDone
             )
             && !matches!(self, OptionRow::Hp(row) if !row.steps())
     }
@@ -504,6 +581,22 @@ impl OptionRow {
             OptionRow::FolderUse => "Use This Folder",
             OptionRow::FolderNew => "New Folder",
             OptionRow::Hp(row) => row.label(),
+            OptionRow::FriendsOn => "Friends",
+            OptionRow::FriendCode => "Friend Code",
+            OptionRow::FriendsOnline => "Show Online",
+            OptionRow::FriendsGame => "Show Game",
+            OptionRow::FriendToasts => "Friend Toasts",
+            OptionRow::FriendAdd => "Add Friend",
+            // a friend's own name: `App::friends_label`
+            OptionRow::FriendRequest(_) | OptionRow::Friend(_) | OptionRow::FriendAsked(_) => "",
+            OptionRow::FriendJoin => "Join",
+            OptionRow::FriendInvite => "Invite",
+            OptionRow::FriendPlay => "Launch Their Game",
+            OptionRow::FriendRemove => "Remove Friend",
+            OptionRow::SetupTime => "Network Time",
+            OptionRow::SetupSignIn => "Sign In",
+            OptionRow::SetupSkip => "Skip",
+            OptionRow::SetupDone => "Continue",
         }
     }
 
@@ -580,6 +673,24 @@ impl OptionRow {
             OptionRow::BackupRestore => "Saves on the NAS unlike the handheld's",
             OptionRow::RestoreItem(_) => "A copies it to the handheld",
             OptionRow::Hp(row) => row.note(),
+            OptionRow::FriendsOn => "See friends and what they play",
+            OptionRow::FriendCode => "Friends type this to add you",
+            OptionRow::FriendsOnline => "Off, friends see you as offline",
+            OptionRow::FriendsGame => "Whether friends see what you play",
+            OptionRow::FriendToasts => "A note when a friend comes online or plays",
+            OptionRow::FriendAdd => "Type their friend code",
+            OptionRow::FriendInvite => "Opens a room and asks them in",
+            OptionRow::FriendRemove => "They are taken off your list",
+            OptionRow::SetupTime => "Setting the date and time from the network",
+            OptionRow::SetupSignIn => "Your account, for achievements and your name",
+            OptionRow::SetupSkip => "Settings can sign in later",
+            OptionRow::SetupDone => "Friends and online rooms see this name",
+            // a friend's own: `App::friends_note`
+            OptionRow::FriendRequest(_)
+            | OptionRow::Friend(_)
+            | OptionRow::FriendAsked(_)
+            | OptionRow::FriendJoin
+            | OptionRow::FriendPlay => "",
             OptionRow::NasFound(_) => "A picks this NAS",
             OptionRow::NasAddress => "Its name or address, as 192.168.1.5",
             OptionRow::FolderUse => "Saves go to the folder open",
@@ -874,14 +985,30 @@ impl App {
             | OptionRow::GameNoStates
             | OptionRow::GameBackupsHeading => self.saves_text(row),
             OptionRow::Hp(row) => self.headphones_value(row),
+            OptionRow::FriendsOn => on_off(s.friends),
+            OptionRow::FriendCode => self.friend_code().unwrap_or("OFF").to_string(),
+            OptionRow::FriendsOnline => on_off(s.friends_online),
+            OptionRow::FriendsGame => on_off(s.friends_game),
+            OptionRow::FriendToasts => on_off(s.friend_toasts),
+            OptionRow::FriendAdd
+            | OptionRow::FriendRequest(_)
+            | OptionRow::Friend(_)
+            | OptionRow::FriendAsked(_)
+            | OptionRow::FriendJoin
+            | OptionRow::FriendInvite
+            | OptionRow::FriendPlay
+            | OptionRow::FriendRemove => self.friends_value(row),
+            OptionRow::SetupTime => "WAITING".to_string(),
+            OptionRow::SetupSignIn if self.cheevos.signing_in => "SIGNING IN".to_string(),
+            OptionRow::SetupSignIn | OptionRow::SetupSkip | OptionRow::SetupDone => String::new(),
         }
     }
 
-    /// A row's name: its own, or a NAS's or a folder's.
+    /// A row's name: its own, or a NAS's, a folder's or a friend's.
     pub fn option_label(&self, row: OptionRow) -> String {
         self.backup_label(row)
             .or_else(|| self.saves_label(row))
-            .unwrap_or_else(|| row.label().to_string())
+            .unwrap_or_else(|| self.friends_label(row))
     }
 
     /// The rows `page` shows now: its own, or what the NAS has.
@@ -1031,7 +1158,27 @@ impl App {
             | OptionRow::GameState(_)
             | OptionRow::GameNoStates
             | OptionRow::GameBackupsHeading
-            | OptionRow::Hp(_) => return,
+            | OptionRow::Hp(_)
+            | OptionRow::FriendCode
+            | OptionRow::FriendAdd
+            | OptionRow::FriendRequest(_)
+            | OptionRow::Friend(_)
+            | OptionRow::FriendAsked(_)
+            | OptionRow::FriendJoin
+            | OptionRow::FriendInvite
+            | OptionRow::FriendPlay
+            | OptionRow::FriendRemove
+            | OptionRow::SetupTime
+            | OptionRow::SetupSignIn
+            | OptionRow::SetupSkip
+            | OptionRow::SetupDone => return,
+            OptionRow::FriendsOn => {
+                s.friends = !s.friends;
+                self.switch_friends();
+            }
+            OptionRow::FriendsOnline => s.friends_online = !s.friends_online,
+            OptionRow::FriendsGame => s.friends_game = !s.friends_game,
+            OptionRow::FriendToasts => s.friend_toasts = !s.friend_toasts,
             OptionRow::SavesAutoBackup => {
                 s.auto_backups = step(&omega_store::AUTO_BACKUPS, s.auto_backups, right);
             }
@@ -1089,6 +1236,10 @@ impl App {
             below: first + VIEW_ROWS < rows.len(),
             note: match row {
                 OptionRow::Cheevos | OptionRow::Account => self.achievements_note(),
+                OptionRow::SetupSignIn => match &self.cheevos.refused {
+                    Some(why) => why.clone(),
+                    None => row.note().to_string(),
+                },
                 row => self
                     .backup_note(row)
                     .or_else(|| self.saves_note(row))
@@ -1129,6 +1280,7 @@ impl App {
         match action {
             Action::GbaDown(Btn::Up) if !rows.is_empty() => screen.row = step(&rows, row, false),
             Action::GbaDown(Btn::Down) if !rows.is_empty() => screen.row = step(&rows, row, true),
+            _ if page.is_setup() => self.setup_press(row, action),
             Action::GbaDown(btn @ (Btn::A | Btn::X | Btn::Y)) if page.is_saves() => {
                 self.saves_press(row, btn);
             }
@@ -1242,7 +1394,7 @@ impl App {
     }
 
     /// A on Name: the keyboard slides in over the panel, the name rooms show already typed.
-    fn open_online_name(&mut self) {
+    pub(crate) fn open_online_name(&mut self) {
         let name = self.online_name();
         let Phase::Options(screen) = &mut self.phase else {
             return;
@@ -1259,23 +1411,9 @@ impl App {
         self.slide_from(before, Dir::Deeper);
     }
 
-    /// The name online rooms show: the one typed, else the RetroAchievements user's, else
-    /// "RG SP".
-    pub fn online_name(&self) -> String {
-        if !self.state.online_name.is_empty() {
-            return self.state.online_name.clone();
-        }
-        self.root
-            .as_deref()
-            .and_then(crate::achievements::Account::load)
-            .map(|a| omega_store::online_name(&a.user))
-            .filter(|n| !n.is_empty())
-            .unwrap_or_else(|| "RG SP".to_string())
-    }
-
     /// A on Account: the keyboard slides in over the panel, asking for the user name, the one
     /// signed in as already typed.
-    fn open_sign_in(&mut self) {
+    pub(crate) fn open_sign_in(&mut self) {
         let user = self
             .root
             .as_deref()
@@ -1307,31 +1445,13 @@ impl App {
         let Some(t) = &mut screen.typing else {
             return;
         };
-        let keys = &mut t.keys;
-        let mut submit = false;
-        match action {
-            Action::GbaDown(Btn::Up) => keys.up(),
-            Action::GbaDown(Btn::Down) => keys.down(),
-            Action::GbaDown(Btn::Left) => keys.left(),
-            Action::GbaDown(Btn::Right) => keys.right(),
-            Action::GbaDown(Btn::A) => submit = keys.press(),
-            Action::GbaDown(Btn::B) if keys.text.is_empty() => {
-                screen.typing = None;
-                return self.slide_from(before, Dir::Back);
-            }
-            Action::GbaDown(Btn::B) => keys.delete(),
-            Action::GbaDown(Btn::X) => keys.shift(),
-            Action::GbaDown(Btn::Y) => keys.type_char(' '),
-            Action::GbaDown(Btn::L1 | Btn::R1) => keys.symbols(),
-            Action::GbaDown(Btn::Start) => submit = true,
-            Action::QuickMenu => {
+        match type_key(&mut t.keys, action) {
+            Typed::Submit if !t.keys.text.is_empty() || t.step.may_be_empty() => {}
+            Typed::Cancel => {
                 screen.typing = None;
                 return self.slide_from(before, Dir::Back);
             }
             _ => return,
-        }
-        if !submit || (t.keys.text.is_empty() && !t.step.may_be_empty()) {
-            return;
         }
         let typed = std::mem::take(&mut t.keys.text);
         match t.step {

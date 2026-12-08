@@ -131,7 +131,10 @@ fn the_core_does_not_run_while_the_cart_is_going_in() {
         session: Session::boot(d.path().to_path_buf()),
         now: 0,
     };
-    p.tap(Btn::A);
+    // first boot's setup: CONTINUE OFFLINE, the clock as it is, the name offered
+    for _ in 0..3 {
+        p.tap(Btn::A);
+    }
     p.until("the core to load", omega_zero::session::Session::has_core);
 
     let mut ran = 0;

@@ -41,8 +41,8 @@ This project stands on two others. Most of what you see is theirs.
   largely his, and this fork brings back Slot's buttons, favorites, recents, in-game menu and
   settings.
 
-On top of these, omega-zero-matan adds RetroAchievements, PSP support, link play, Save Backup,
-Bluetooth headphones, menu sounds and music, and a long list of fixes for running all day on the
+On top of these, omega-zero-matan adds RetroAchievements, PSP support, link play, friends, Save
+Backup, Bluetooth headphones, menu sounds and music, and a long list of fixes for running all day on the
 RG SP. Each of them is drawn in Omega Zero's own kit, so it looks like the rest. The
 [user guide](README-FORK.md) covers every change in full.
 
@@ -73,6 +73,8 @@ RG SP. Each of them is drawn in Omega Zero's own kit, so it looks like the rest.
   online.
 - Link play for GBA games, between two handhelds, with RetroArch on a PC, or online through
   RetroArch's lobby.
+- Friends: add one by their friend code, see who is online and what they play, and invite them
+  to a room or join theirs. No account to make, and no server of omega-zero's own.
 - Save Backup: every save copied to a folder on your NAS as it is made.
 - Bluetooth headphones, with AirPods and Galaxy Buds controls.
 - Updates from Settings › Update, checked and installed on the console.
@@ -117,7 +119,9 @@ cover the same handhelds.
      BIOS such as `scph5501.bin` is used from `BIOS/` when it is there.
    - A PSP game is an `.iso`, `.cso`, `.chd` or eboot `.pbp`. Its saves are kept in
      `Saves/PSP/SAVEDATA`, as on a memory stick.
-4. Boot. On the shelf, MENU opens Settings, and a tap of SELECT shows what every button does.
+4. Boot. The first boot asks for Wi-Fi (or CONTINUE OFFLINE), sets the date and time, offers
+   to sign in to RetroAchievements and asks for the handheld's name. On the shelf, MENU opens
+   Settings, and a tap of SELECT shows what every button does.
 
 Later versions install themselves from Settings › Update.
 
@@ -131,6 +135,7 @@ Later versions install themselves from Settings › Update.
 | L2 / R2 | First cart / a random one | SELECT + X | Screenshot |
 | Y | Favorite | L2 / R2 | Rewind / fast forward |
 | START | Pick the core | SELECT + A / B | Screen filter |
+| START + MENU | Friends | START + MENU | Friends |
 | X on Recents | Take it off Recents | SELECT + ▲ ▼ | Brightness |
 | MENU | Settings | Hold POWER | Power off |
 

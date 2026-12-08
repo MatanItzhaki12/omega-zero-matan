@@ -546,6 +546,14 @@ pub struct App {
     pub(crate) title_face: Option<(TexId, u32, u32)>,
     /// Where signing in to RetroAchievements stands.
     pub(crate) cheevos: crate::achievements::Cheevos,
+    /// The friends list: the service, what it last said, its menu and its toasts.
+    pub(crate) friends: crate::friends::FriendsState,
+    /// A friend's room being looked for in the lobby, to join once it is listed.
+    pub(crate) friends_joining: Option<omega_friends::Room>,
+    /// START went down on the shelf with nothing else since: its release opens the core picker.
+    pub(crate) shelf_start: bool,
+    /// First boot's lookup of the network's time, and when it started.
+    pub(crate) setup_time: Option<(crate::net_time::Lookup, Millis)>,
 }
 
 fn shelves_of(carts: Vec<Cart>, favorites: &[(Platform, String)]) -> Vec<(ShelfKind, Shelf)> {
@@ -613,6 +621,10 @@ impl App {
             core_options_pending: false,
             title_face: None,
             cheevos: Default::default(),
+            friends: Default::default(),
+            friends_joining: None,
+            shelf_start: false,
+            setup_time: None,
             phase: Phase::Shelf,
             shelves,
             favorites,
@@ -761,6 +773,7 @@ impl App {
         app.bluetooth.start(app.state.bluetooth);
         app.labels = Labels::new(label_jobs(root), Account::load(root));
         app.start_achievements();
+        app.start_friends();
         app.start_save_backup();
         app.warm_saves(root);
         app.recents = read_recents(root);
@@ -780,7 +793,7 @@ impl App {
         if app.state.clock_set {
             app.start();
         } else {
-            app.phase = clock_screen(system_secs(), 0, false);
+            app.begin_setup();
         }
         app
     }
@@ -968,7 +981,7 @@ impl App {
             .find(|at| !self.shelves[*at].1.carts.is_empty())
     }
 
-    fn seat_of(&self, stem: &str, platform: Option<Platform>) -> Option<(usize, usize)> {
+    pub(crate) fn seat_of(&self, stem: &str, platform: Option<Platform>) -> Option<(usize, usize)> {
         self.shelves
             .iter()
             .enumerate()
@@ -1489,6 +1502,7 @@ impl App {
         self.link_player = None;
         self.link_peer = None;
         self.online_room = None;
+        self.friends_room_closed();
         self.sync_link_badge();
         self.radio.ask(RadioJob::Down);
         self.radio.ask(RadioJob::Cool);
@@ -1554,7 +1568,9 @@ impl App {
         power.set_backlight(self.state.brightness);
         self.jack = Jack::new(power.headphones());
         let secs = power.now();
-        if matches!(self.phase, Phase::SetClock { .. }) || secs < CLOCK_FLOOR {
+        // a clock lost since it was set asks again; first boot's setup asks in its turn
+        if matches!(self.phase, Phase::SetClock { .. }) || (secs < CLOCK_FLOOR && !self.in_setup())
+        {
             self.phase = clock_screen(secs, 0, false);
             self.slide = None;
         }
@@ -1648,9 +1664,13 @@ impl App {
         self.core_picker.map(|p| p.chip(self.now()))
     }
 
-    /// Whether a screen over the game holds it paused: the link screen or the DISC screen.
+    /// Whether a screen over the game holds it paused: the link screen, the DISC screen, the
+    /// pause menu or the friends list.
     pub fn game_menu_open(&self) -> bool {
-        self.game_menu.is_some() || self.disc_screen.is_some() || self.pause_menu.is_some()
+        self.game_menu.is_some()
+            || self.disc_screen.is_some()
+            || self.pause_menu.is_some()
+            || self.friends_menu().is_some()
     }
 
     pub fn game_menu(&self) -> Option<GameMenu> {
@@ -1752,6 +1772,11 @@ impl App {
     }
 
     fn press(&mut self, action: Action) {
+        // START on the shelf opens the core picker as it is let go, unless another button
+        // came between, making START part of a chord
+        if !matches!(action, Action::GbaUp(_) | Action::GbaDown(Btn::Start)) {
+            self.shelf_start = false;
+        }
         let taken = self.opening_takes(action) || self.start_notice_takes(action);
         self.press_ends_boot_fade(action);
         if taken {
@@ -1799,6 +1824,12 @@ impl App {
         if !matches!(action, Action::GbaUp(_)) {
             self.finish_slide();
         }
+        if action == Action::Friends {
+            return self.toggle_friends();
+        }
+        if self.friends_menu().is_some() {
+            return self.friends_input(action);
+        }
         if clock {
             return self.clock_input(action);
         }
@@ -1831,9 +1862,15 @@ impl App {
                 Action::GbaDown(Btn::X) if self.core_picker.is_none() && self.on_recents() => {
                     self.remove_recent(now);
                 }
-                Action::GbaDown(Btn::Start | Btn::X) if self.core_picker.is_none() => {
-                    self.open_core_picker();
+                Action::GbaDown(Btn::Start) if self.core_picker.is_none() => {
+                    self.shelf_start = true;
                 }
+                Action::GbaUp(Btn::Start) if self.core_picker.is_none() => {
+                    if std::mem::take(&mut self.shelf_start) {
+                        self.open_core_picker();
+                    }
+                }
+                Action::GbaDown(Btn::X) if self.core_picker.is_none() => self.open_core_picker(),
                 _ if self.core_picker.is_some() => self.core_picker_input(action),
                 Action::QuickMenu => self.open_settings(),
                 Action::GbaDown(Btn::Y) => self.favorite_pressed(now),
@@ -1985,6 +2022,8 @@ impl App {
             Phase::Shelf | Phase::Inserting { .. } | Phase::Ejecting { .. } | Phase::Labels(_) => {
                 Watch::Glance
             }
+            // first boot's steps go by whether a network is joined
+            _ if self.in_setup() => Watch::Status,
             _ => Watch::Idle,
         }
     }
@@ -2452,6 +2491,8 @@ impl App {
         self.tick_achievements();
         let (now, watch) = (self.now(), self.wifi_watch());
         self.wifi.tick(now, watch);
+        self.tick_setup(now);
+        self.tick_friends(now);
         self.bluetooth.tick(now, self.bluetooth_watch());
         let audio = self.bluetooth.connected_audio();
         crate::audio::bt_volume::watch(audio.as_deref());
@@ -2700,6 +2741,7 @@ impl App {
         if self.pause_menu.is_some() && matches!(self.phase, Phase::Playing { .. }) {
             self.draw_pause_menu(out);
         }
+        self.draw_friends(out);
         self.draw_bar(out);
         if matches!(
             self.phase,
@@ -2728,6 +2770,7 @@ impl App {
             }
             _ => self.hud.draw_at(self.now(), self.top_bar_reach(), out),
         }
+        self.draw_friend_note(out);
         self.draw_opening(out);
         self.draw_start_notice(out);
         self.draw_boot_logo(out);
@@ -3192,7 +3235,7 @@ impl App {
                 .is_some_and(|s| matches!(s.from, Phase::Shelf))
     }
 
-    fn insert(&mut self, clean: bool) {
+    pub(crate) fn insert(&mut self, clean: bool) {
         // no game starts under the start notice
         if !self.on_shelf() || self.start_notice_shown() {
             return;
@@ -3261,6 +3304,7 @@ impl App {
         if self.single_cart() {
             return self.refuse();
         }
+        self.friends_room_closed();
         let cart = match &mut self.phase {
             Phase::Playing { cart } | Phase::Inserting { cart, .. } => std::mem::take(cart),
             _ => return,

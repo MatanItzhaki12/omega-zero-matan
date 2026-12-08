@@ -16,6 +16,7 @@ goes, and walks through the changes made most often. For what the software does,
 | `omega-input` | Raw buttons turned into taps, holds and SELECT chords (`Action`) |
 | `omega-power` | Battery, backlight, lid, LED, rumble, clock, power off; a simulation off the handheld |
 | `omega-cheevos` | RetroAchievements, through rcheevos (C, in `rcheevos/`) |
+| `omega-friends` | Friends over Nostr relays: the key and friend code, NIP-44 sealing, the relay links and the thread that keeps the list |
 | `omega-pack` | Builds the System update a release publishes, and the handheld's reader of it |
 | `omega-sfxcut` | Cut the insert and eject sounds from a recording; only needed to cut them again |
 
@@ -30,6 +31,10 @@ there. gpSP is built as libretro ships it; what it needs is done from omega-zero
   (`link.rs` for link play, `saves.rs` for saves and states, `sound.rs` for where the sound
   goes and how loud). Other `impl App` blocks live beside the screen they serve: `options.rs`,
   `pause_menu.rs`, `favorites.rs`, `screens/*.rs`.
+- **`friends.rs`**: the friends list over `omega-friends`' thread: what it is told each frame
+  (`tick_friends`), its panel and keyboard, inviting and joining through link play's online
+  rooms, and the toasts. **`setup.rs`** is first boot's steps, after NETWORK; the steps are
+  `OptionsPage::is_setup` panels, and **`net_time.rs`** asks the network for the time and zone.
 - **`session.rs`**: `Session` owns the `App`, the core (`emu.rs`, on its own thread), and the
   sound. Each frame it hands presses to the app, opens or closes cores as the app's phase
   says, and plays what the app asks to be heard.
@@ -44,8 +49,8 @@ there. gpSP is built as libretro ships it; what it needs is done from omega-zero
 
 The screen's thread must never wait on the card, the network or a core. Anything slow goes to
 a thread of its own and reports back through a channel the app polls in `update`: opening a
-core, saving a state, writing settings (`card_writer.rs`), labels, achievements, Save Backup,
-Wi-Fi and Bluetooth. The user guide's [Threads](README-FORK.md#threads-and-what-the-log-says)
+core, saving a state, writing settings (`card_writer.rs`), labels, achievements, friends, Save
+Backup, Wi-Fi, Bluetooth and first boot's look-up of the time. The user guide's [Threads](README-FORK.md#threads-and-what-the-log-says)
 section lists them and the log lines that time them.
 
 ## Recipes
@@ -88,7 +93,12 @@ keeping its faces. `Phase::Options` panels are the quickest pattern to copy, and
 ### Add a button chord
 
 SELECT chords are in `omega-input/src/gesture.rs` (`Gestures::chord`): a bit of its own and an
-`Action`. Act on the action in `App::press`, for the phases it belongs to.
+`Action`. Act on the action in `App::press`, for the phases it belongs to. A chord with START or
+MENU (START+MENU is `Action::Friends`) is caught where each button goes down, and swallows both
+releases so neither reaches the game or the shelf.
+
+START on the shelf opens the core picker on its release, and only if nothing else was pressed
+while it was held (`App::shelf_start`): a new START chord needs nothing more for that.
 
 ## Logging
 
@@ -115,6 +125,13 @@ task fmt
 - Unit tests sit beside the code. The app's behaviour is tested through `App` in
   `omega-zero/tests/suite/`, one file per area. Each test boots an app on a temporary card
   (`common::tmp_root_with_carts`) and presses buttons.
+- A first boot goes through the setup: `common::setup_to_clock` takes it offline to the clock,
+  `common::setup_from_clock` on to the shelf, and `common::through_setup` does both. A test
+  of anything else starts from a card whose state has `clock_set`.
+- Friends never reach the public relays off the handheld: each app gets a relay in memory.
+  Handhelds given one shared `MemoryRelay` (`App::use_friends_relay`) find each other, as in
+  `tests/suite/friends.rs`; `omega-friends/tests/two_handhelds.rs` drives the protocol alone.
+  `OMEGA_FRIENDS=live` makes a desktop build use the real relays.
 - Render tests compare frames against `assets/ui/flow` and the kit's storybook.
 - A core's own behaviour is tested against the real core where one is vendored. Tests that
   need the network or a real Samba server are ignored, or pass at once without one.

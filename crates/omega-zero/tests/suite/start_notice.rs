@@ -381,12 +381,12 @@ fn a_boot_to_the_clock_shows_it_once_the_clock_is_set() {
     seated(&d, Some((MMX, Platform::Snes)), false);
     noted(&d, &format!("SNES/{MMX}"));
     let mut a = booted(&d);
-    assert!(matches!(a.phase(), Phase::SetClock { .. }));
+    crate::common::setup_to_clock(&mut a);
     assert!(!a.opening_shown());
     run_for(&mut a, 500.0);
     assert!(a.start_notice_due());
     assert!(!a.start_notice_shown(), "it came up over the clock");
-    a.confirm_clock();
+    crate::common::setup_from_clock(&mut a);
     a.update(FRAME);
     assert!(a.start_notice_shown());
     assert!(matches!(a.phase(), Phase::Shelf));

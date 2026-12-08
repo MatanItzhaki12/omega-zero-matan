@@ -14,6 +14,7 @@ device = ["omega-gfx/device"]
 [dependencies]
 omega-cheevos = { path = "../omega-cheevos" }
 omega-ds = { path = "../omega-ds" }
+omega-friends = { path = "../omega-friends" }
 omega-gfx = { path = "../omega-gfx", default-features = false }
 omega-input = { path = "../omega-input" }
 omega-pack = { path = "../omega-pack" }

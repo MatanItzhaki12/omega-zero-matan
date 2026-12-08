@@ -258,6 +258,7 @@ fn the_first_boot_clock_is_the_date_and_time_panel() {
         return;
     };
     let mut r = Rig::boot(&mut c, amber(), false);
+    common::setup_to_clock(r.f.app_mut());
     assert!(matches!(
         r.f.app().phase(),
         Phase::SetClock {

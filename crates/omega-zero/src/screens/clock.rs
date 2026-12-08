@@ -76,15 +76,19 @@ impl App {
             return;
         };
         let (moved, offset, from_menu) = (picker.secs() - *seed, picker.offset_min(), *from_menu);
+        let setting_up = !from_menu && self.in_setup();
         let utc = self.utc_secs() + moved;
         if let Some(power) = &mut self.power {
             power.set_clock(utc);
         }
         self.state.utc_offset_min = offset as i16;
-        self.state.clock_set = true;
+        // first boot's setup takes the clock as set only once it is through
+        self.state.clock_set |= !setting_up;
         crate::time_zone::follow(self.state.utc_offset_min);
         self.persist();
-        if from_menu {
+        if setting_up {
+            self.after_clock();
+        } else if from_menu {
             self.go(
                 Phase::Settings {
                     row: SettingsRow::DateTime,

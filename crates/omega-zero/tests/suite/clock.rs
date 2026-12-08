@@ -10,14 +10,15 @@ use tempfile::TempDir;
 #[test]
 fn the_clock_is_asked_for_once_and_only_once() {
     let d = tmp_root_with_carts(&["Emerald"]);
-    let a = App::boot(d.path());
+    let mut a = App::boot(d.path());
+    common::setup_to_clock(&mut a);
     assert!(
-        matches!(a.phase(), Phase::SetClock { .. }),
-        "not asked on first launch"
+        !read_app_state(d.path()).clock_set,
+        "the clock was taken as set before the setup was through"
     );
 
     let mut a = App::boot(d.path());
-    a.confirm_clock();
+    common::through_setup(&mut a);
     assert!(read_app_state(d.path()).clock_set);
     let again = App::boot(d.path());
     assert!(
@@ -38,13 +39,18 @@ fn the_clock_comes_before_a_seated_cart() {
     )
     .unwrap();
     let a = App::boot(d.path());
-    assert!(matches!(a.phase(), Phase::SetClock { .. }));
+    assert!(
+        matches!(a.phase(), Phase::Network(s) if s.setup),
+        "{:?}",
+        a.phase()
+    );
 }
 
 #[test]
 fn confirming_writes_the_picked_time_to_the_platform() {
     let d = tmp_root_with_carts(&["Emerald"]);
     let (mut a, clock) = app_booting_with_clock(d.path());
+    common::setup_to_clock(&mut a);
     a.apply(Action::GbaDown(Btn::Up));
     a.confirm_clock();
     assert_ne!(clock.get(), 0, "the platform clock was never set");
@@ -54,6 +60,7 @@ fn confirming_writes_the_picked_time_to_the_platform() {
 fn the_picker_starts_from_the_clock_the_platform_already_has() {
     let d = tmp_root_with_carts(&["Emerald"]);
     let (mut a, clock) = app_booting_at(d.path(), 1_700_000_000);
+    common::setup_to_clock(&mut a);
     a.confirm_clock();
     assert_eq!(
         clock.get(),
@@ -154,6 +161,7 @@ fn the_offset_is_part_of_the_line_of_type() {
 fn confirming_persists_the_offset_and_sets_the_platform_to_utc() {
     let d = tmp_root_with_carts(&["Emerald"]);
     let (mut a, clock) = app_booting_at(d.path(), 1_700_000_000);
+    common::setup_to_clock(&mut a);
     for _ in 0..8 {
         a.apply(Action::GbaDown(Btn::Right));
     }
@@ -245,6 +253,9 @@ fn clock_screen(way: Way) -> (TempDir, App, Clock) {
         .unwrap();
     }
     let (mut a, clock) = app_booting_at(d.path(), AT);
+    if matches!(way, Way::FirstBoot) {
+        common::setup_to_clock(&mut a);
+    }
     if matches!(way, Way::QuickMenu) {
         a.apply(Action::QuickMenu);
         for _ in 0..SettingsRow::DateTime.index() {

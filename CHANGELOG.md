@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- **Friends.** START and MENU together, on the shelf or over a game, open the friends list:
+  friends online first, each with the game they play, and Add Friend, where a friend's code is
+  typed. One of you types the other's code and the other accepts; nothing else to sign up for.
+  A on a friend offers to join their room, invite them to yours, put their game in, or remove
+  them (asked first). Joining and inviting open an online link room with a password made up for
+  it, as gpSP's online play does. A small toast in the corner says when a friend comes online or
+  starts a game, at most once in five minutes for each friend, so a shaky connection does not
+  repeat it. Settings › Friends turns it all on or off, shows your name and code, and chooses
+  whether friends see you online and what you play, and whether the toasts show. Friends reach
+  each other through public Nostr relays, with no server of omega-zero's own: what you play is
+  sealed so only your friends can read it, and the letters between two handhelds are sealed
+  between them.
+- **First boot sets the handheld up.** Before the clock it asks for Wi-Fi, with Wi-Fi and
+  network time on, or CONTINUE OFFLINE. With a network joined it waits up to ten seconds for the
+  date, the time and the time zone from the network and skips the clock when they come; then it
+  offers to sign in to RetroAchievements or skip, and last asks for the handheld's name: the
+  RetroAchievements user's, or omega-zero, kept or changed. The name is the one online rooms and
+  friends see.
+- START on the shelf opens the core picker as it is let go, and not at all when another button
+  was pressed while it was held, so a chord with START no longer opens it too.
+
 - A DS screen shows at an exact 2x, every DS pixel two by two (512x384), rather than stretched
   2.5x to the screen's height, which made some pixels a row or a column bigger than others.
   Two screens, stacked or side by side, still fill as much of the screen as they can.

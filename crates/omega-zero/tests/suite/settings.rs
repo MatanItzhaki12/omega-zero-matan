@@ -142,6 +142,7 @@ fn up_and_down_move_the_bar_and_wrap_at_the_ends() {
         SettingsRow::Gameplay,
         SettingsRow::Shelf,
         SettingsRow::Achievements,
+        SettingsRow::Friends,
         SettingsRow::Backup,
         SettingsRow::DateTime,
         SettingsRow::Network,
@@ -419,9 +420,19 @@ fn b_on_the_clock_from_the_menu_comes_back_without_changing_anything() {
 fn the_first_boot_clock_still_has_no_way_back() {
     let d = tmp_root_with_carts(&["Emerald", "Fusion"]);
     let (mut a, _) = app_booting_with_clock(d.path());
-    press(&mut a, Btn::B);
-    a.apply(Action::QuickMenu);
-    a.apply(Action::QuickMenu);
+    let leave = |a: &mut App| {
+        press(a, Btn::B);
+        a.apply(Action::QuickMenu);
+        a.apply(Action::QuickMenu);
+    };
+    leave(&mut a);
+    assert!(
+        matches!(a.phase(), Phase::Network(s) if s.setup),
+        "left first boot's NETWORK: {:?}",
+        a.phase()
+    );
+    crate::common::setup_to_clock(&mut a);
+    leave(&mut a);
     assert!(
         matches!(a.phase(), Phase::SetClock { .. }),
         "left the first boot clock: {:?}",
@@ -593,7 +604,8 @@ fn the_rows_say_what_is_set_in_flows_capitals() {
             text("OFF"),
             text("OFF"),
             text(&format!("V{}", env!("CARGO_PKG_VERSION"))),
-            // About, Display, Gameplay, Shelf, RetroAchievements and Saves open panels
+            // About, Display, Gameplay, Shelf, RetroAchievements, Friends and Saves open panels
+            None,
             None,
             None,
             None,

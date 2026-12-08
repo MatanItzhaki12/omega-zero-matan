@@ -32,6 +32,7 @@ impl App {
             | SettingsRow::Gameplay
             | SettingsRow::Shelf
             | SettingsRow::Achievements
+            | SettingsRow::Friends
             | SettingsRow::Backup
             | SettingsRow::DateTime
             | SettingsRow::Network
@@ -145,6 +146,7 @@ impl App {
             SettingsRow::Achievements => {
                 Phase::Options(OptionsScreen::new(OptionsPage::Achievements))
             }
+            SettingsRow::Friends => Phase::Options(OptionsScreen::new(OptionsPage::Friends)),
             SettingsRow::Backup => return self.open_saves(),
             SettingsRow::DateTime => clock_screen(self.utc_secs(), self.state.utc_offset_min, true),
             SettingsRow::Network => Phase::Network(WifiScreen::default()),

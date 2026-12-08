@@ -31,6 +31,7 @@ mod sync_clock;
 mod sync_controls;
 mod sync_core_picker;
 mod sync_disc;
+mod sync_friends;
 mod sync_hud;
 mod sync_info;
 mod sync_keyboard;
@@ -130,6 +131,8 @@ pub struct Frontend {
     unfavorite: lone::Baked<u8>,
     /// The panel asking a question over Saves.
     saves_question: lone::Baked<(&'static str, u8)>,
+    /// The friends list, its question and its toast.
+    friends: sync_friends::FriendsTex,
     clocks: Clocks,
     top_bar: TopBarTexes,
     /// About's modal, baked as one face.
@@ -256,6 +259,7 @@ impl Frontend {
             switcher: Switcher::default(),
             unfavorite: lone::Baked::default(),
             saves_question: lone::Baked::default(),
+            friends: Default::default(),
             clocks: Clocks::default(),
             top_bar: TopBarTexes::default(),
             about: Baked::default(),
@@ -480,6 +484,7 @@ impl Frontend {
         );
         sync_unfavorite(self.session.app_mut(), compositor, &mut self.unfavorite);
         sync_saves_question(self.session.app_mut(), compositor, &mut self.saves_question);
+        sync_friends::sync_friends(self.session.app_mut(), compositor, &mut self.friends);
         self.drop_boot_logo(compositor);
         self.draws.clear();
         self.session.app().draw(&mut self.draws);

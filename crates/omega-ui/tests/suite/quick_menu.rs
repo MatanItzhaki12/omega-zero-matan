@@ -501,6 +501,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Gameplay",
             "Shelf",
             "RetroAchievements",
+            "Friends",
             "Saves"
         ]
     );
@@ -516,6 +517,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
             SettingsRow::Gameplay,
             SettingsRow::Shelf,
             SettingsRow::Achievements,
+            SettingsRow::Friends,
             SettingsRow::Backup
         ]
     );

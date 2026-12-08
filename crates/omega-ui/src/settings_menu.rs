@@ -69,12 +69,14 @@ pub enum SettingsRow {
     Shelf,
     /// The ACHIEVEMENTS panel: RetroAchievements, the account and Hardcore.
     Achievements,
+    /// The FRIENDS panel: friends on or off, the handheld's name and code, and what friends see.
+    Friends,
     /// The SAVES panel: each game's save, backups and states, and the NAS they are copied to.
     Backup,
 }
 
 impl SettingsRow {
-    pub const ALL: [SettingsRow; 10] = [
+    pub const ALL: [SettingsRow; 11] = [
         SettingsRow::DateTime,
         SettingsRow::Network,
         SettingsRow::Bluetooth,
@@ -84,6 +86,7 @@ impl SettingsRow {
         SettingsRow::Gameplay,
         SettingsRow::Shelf,
         SettingsRow::Achievements,
+        SettingsRow::Friends,
         SettingsRow::Backup,
     ];
 
@@ -97,6 +100,7 @@ impl SettingsRow {
             SettingsRow::Gameplay => "Gameplay",
             SettingsRow::Shelf => "Shelf",
             SettingsRow::Achievements => "RetroAchievements",
+            SettingsRow::Friends => "Friends",
             SettingsRow::Backup => "Saves",
             SettingsRow::DateTime => "Date & Time",
             SettingsRow::Network => "Network",
@@ -117,6 +121,7 @@ impl SettingsRow {
             | SettingsRow::Gameplay
             | SettingsRow::Shelf
             | SettingsRow::Achievements
+            | SettingsRow::Friends
             | SettingsRow::Backup => SettingsGroup::Configs,
         }
     }
@@ -130,6 +135,7 @@ impl SettingsRow {
                 | SettingsRow::Gameplay
                 | SettingsRow::Shelf
                 | SettingsRow::Achievements
+                | SettingsRow::Friends
                 | SettingsRow::Backup
                 | SettingsRow::DateTime
                 | SettingsRow::Network

@@ -633,3 +633,41 @@ pub fn shelf_row(a: &App) -> Option<omega_zero::options::OptionRow> {
     let view = a.options_view()?;
     (view.title == "SHELF").then(|| view.lines[view.lit].0)
 }
+
+/// First boot's setup taken offline up to its clock: CONTINUE OFFLINE, which NETWORK comes up
+/// on.
+pub fn setup_to_clock(a: &mut App) {
+    use omega_zero::app::Phase;
+    assert!(
+        matches!(a.phase(), Phase::Network(s) if s.setup),
+        "first boot is not on NETWORK: {:?}",
+        a.phase()
+    );
+    a.apply(omega_input::Action::GbaDown(omega_input::Btn::A));
+    a.finish_slide();
+    assert!(
+        matches!(a.phase(), Phase::SetClock { .. }),
+        "CONTINUE OFFLINE did not reach the clock: {:?}",
+        a.phase()
+    );
+}
+
+/// The setup's clock confirmed and the name offered kept: on to the shelf.
+pub fn setup_from_clock(a: &mut App) {
+    use omega_zero::app::Phase;
+    a.confirm_clock();
+    a.finish_slide();
+    assert!(
+        matches!(a.phase(), Phase::Options(s) if s.page == omega_zero::options::OptionsPage::SetupName),
+        "the clock did not go on to the name: {:?}",
+        a.phase()
+    );
+    a.apply(omega_input::Action::GbaDown(omega_input::Btn::A));
+    a.finish_slide();
+}
+
+/// First boot's whole setup, offline, the clock and the name as offered.
+pub fn through_setup(a: &mut App) {
+    setup_to_clock(a);
+    setup_from_clock(a);
+}

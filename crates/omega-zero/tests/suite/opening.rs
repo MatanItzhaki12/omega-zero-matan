@@ -413,9 +413,9 @@ fn only_a_boot_onto_the_shelf_plays_it() {
     let d = tmp_root_with_carts(&["Emerald"]);
     write_app_state(d.path(), &AppState::default()).unwrap();
     let (mut a, _) = app_booting_at(d.path(), CLOCK_IS_SET);
-    assert!(matches!(a.phase(), Phase::SetClock { .. }));
+    assert!(a.in_setup());
     a.start_opening(&Facts::default());
-    assert!(!a.opening_shown(), "the clock's first boot played it");
+    assert!(!a.opening_shown(), "first boot's setup played it");
     let d = tmp_root_with_carts(&["Emerald"]);
     write_app_state(
         d.path(),
