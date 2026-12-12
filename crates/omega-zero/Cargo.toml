@@ -28,6 +28,7 @@ gilrs = { workspace = true, optional = true }
 libloading = { workspace = true }
 lz4_flex = { workspace = true }
 png = { workspace = true }
+qrcodegen = { workspace = true }
 smb2 = { workspace = true }
 tokio = { version = "1", default-features = false, features = ["rt", "time"] }
 

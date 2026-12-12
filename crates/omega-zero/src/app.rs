@@ -309,6 +309,8 @@ pub struct App {
     pub(crate) pause_menu: Option<PauseMenu>,
     /// The MENU panel, once baked.
     pub(crate) pause_panel: Option<Lone>,
+    /// Game Hint, while the in-game menu has it open.
+    pub(crate) hint: crate::hint_menu::HintState,
     /// The save or load the menu's Undo can take back, and when it was made.
     pub(crate) pending_undo: Option<(PendingUndo, Millis)>,
     pub(crate) shelf_at: usize,
@@ -630,6 +632,7 @@ impl App {
             favorites,
             pause_menu: None,
             pause_panel: None,
+            hint: crate::hint_menu::HintState::default(),
             pending_undo: None,
             shelf_at,
             play_held: None,
@@ -2493,6 +2496,7 @@ impl App {
         self.wifi.tick(now, watch);
         self.tick_setup(now);
         self.tick_friends(now);
+        self.tick_hint();
         self.bluetooth.tick(now, self.bluetooth_watch());
         let audio = self.bluetooth.connected_audio();
         crate::audio::bt_volume::watch(audio.as_deref());

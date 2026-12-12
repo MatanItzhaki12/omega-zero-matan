@@ -577,6 +577,20 @@ pub fn app_playing_with_volume(root: &Path, volume: u8) -> App {
     )
 }
 
+/// Emerald in play from a card whose state is otherwise `state`.
+pub fn app_playing_as(root: &Path, state: AppState) -> App {
+    seated(
+        root,
+        StubSnapshot::boxed(),
+        AppState {
+            cart: Some("Emerald".to_string()),
+            clock_set: true,
+            utc_offset_min: 0,
+            ..state
+        },
+    )
+}
+
 pub fn app_playing_with(root: &Path, stem: &str, snapshot: Box<dyn Snapshot>) -> App {
     seated(
         root,

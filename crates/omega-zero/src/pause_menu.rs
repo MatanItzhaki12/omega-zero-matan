@@ -4,8 +4,11 @@
 //! row's description under its rows, with the kit's bar under it, B RETURN and A CONFIRM.
 //!
 //! - MENU: Resume; Undo Save and Undo Load, for 30 seconds after a save or a load; States, while
-//!   the game has any; Settings; Restart, which starts the game over from power on; and Exit
-//!   Game, which saves a state and ejects the cart, but for a card with one cart.
+//!   the game has any; Game Hint (hint_menu.rs); Settings; Restart, which starts the game over
+//!   from power on; and Exit Game, which saves a state and ejects the cart, but for a card with
+//!   one cart.
+//! - GAME HINT: where the player is and the next goals, from RetroAchievements, and Ask on
+//!   Phone's QR code and Ask AI's answer, pages of their own.
 //! - SETTINGS: Display, Gameplay, Achievements, for a system RetroAchievements reads, and
 //!   Controls.
 //! - DISPLAY, for the system being played: Screen Filter, the Game Boy's Palette, Colour
@@ -73,6 +76,12 @@ pub enum PausePage {
     /// The Bluetooth devices paired and found, Y on Bluetooth: A pairs, connects or
     /// disconnects one.
     Devices,
+    /// Game Hint: where the player is, the next goals, and the ways to ask for more.
+    Hint,
+    /// Ask on Phone's QR code.
+    HintPhone,
+    /// Ask AI's answer.
+    HintAnswer,
 }
 
 impl PausePage {
@@ -88,6 +97,9 @@ impl PausePage {
             PausePage::Headphones => "HEADPHONES",
             PausePage::Networks => "WI-FI",
             PausePage::Devices => "BLUETOOTH",
+            PausePage::Hint => "GAME HINT",
+            PausePage::HintPhone => "ASK ON PHONE",
+            PausePage::HintAnswer => "AI HINT",
         }
     }
 
@@ -99,6 +111,7 @@ impl PausePage {
                 PauseRow::UndoSave,
                 PauseRow::UndoLoad,
                 PauseRow::States,
+                PauseRow::Hint,
                 PauseRow::Settings,
                 PauseRow::Headphones,
                 PauseRow::Restart,
@@ -148,8 +161,14 @@ impl PausePage {
                 PauseRow::Cheevos,
                 PauseRow::Hardcore,
             ],
-            // what the headphones have, and the networks and devices: `App::pause_rows`
-            PausePage::Headphones | PausePage::Networks | PausePage::Devices => &[],
+            // what the headphones have, the networks and devices, and what the hint knows:
+            // `App::pause_rows`
+            PausePage::Headphones
+            | PausePage::Networks
+            | PausePage::Devices
+            | PausePage::Hint
+            | PausePage::HintPhone
+            | PausePage::HintAnswer => &[],
             // the game's own achievements, one row each
             PausePage::Controls | PausePage::List => &[],
         }
@@ -168,6 +187,9 @@ impl PausePage {
             PausePage::Headphones => Some((PausePage::Main, PauseRow::Headphones)),
             PausePage::Networks => Some((PausePage::Settings, PauseRow::Wifi)),
             PausePage::Devices => Some((PausePage::Settings, PauseRow::Bluetooth)),
+            PausePage::Hint => Some((PausePage::Main, PauseRow::Hint)),
+            PausePage::HintPhone => Some((PausePage::Hint, PauseRow::HintPhone)),
+            PausePage::HintAnswer => Some((PausePage::Hint, PauseRow::HintAi)),
         }
     }
 }
@@ -237,6 +259,14 @@ pub enum PauseRow {
     Device(u16),
     /// A row of the headphones' page.
     Hp(crate::headphones_menu::HpRow),
+    /// MENU's way into GAME HINT, and its rows: where the player is, the next goal, the ones
+    /// after it, and asking on the phone or of an AI.
+    Hint,
+    HintWhere,
+    HintGoal,
+    HintLater,
+    HintPhone,
+    HintAi,
 }
 
 impl PauseRow {
@@ -288,6 +318,13 @@ impl PauseRow {
             PauseRow::Hardcore => "Hardcore",
             // named by the achievement's own title
             PauseRow::Achievement(_) => "",
+            PauseRow::Hint => "Game Hint",
+            PauseRow::HintWhere => "Where You Are",
+            PauseRow::HintGoal => "Next Goal",
+            PauseRow::HintLater => "After That",
+            // named by the chat or the service asked: `App::hint_label`
+            PauseRow::HintPhone => "Ask on Phone",
+            PauseRow::HintAi => "Ask AI",
         }
     }
 
@@ -336,8 +373,16 @@ impl PauseRow {
             PauseRow::List => "Every achievement in this game",
             PauseRow::Cheevos => "Switched on, it starts with the next game",
             PauseRow::Hardcore => "Switching it on restarts the game",
-            // said in the game's own words: see pause_note
-            PauseRow::Game | PauseRow::Progress | PauseRow::Achievement(_) => "",
+            PauseRow::Hint => "Where you are and what to do next",
+            // said in the game's own words: see pause_note and `App::hint_note`
+            PauseRow::Game
+            | PauseRow::Progress
+            | PauseRow::Achievement(_)
+            | PauseRow::HintWhere
+            | PauseRow::HintGoal
+            | PauseRow::HintLater
+            | PauseRow::HintPhone
+            | PauseRow::HintAi => "",
         }
     }
 
@@ -352,6 +397,9 @@ impl PauseRow {
                 | PauseRow::Achievements
                 | PauseRow::List
                 | PauseRow::Headphones
+                | PauseRow::Hint
+                | PauseRow::HintPhone
+                | PauseRow::HintAi
         )
     }
 
@@ -365,6 +413,9 @@ impl PauseRow {
                 | PauseRow::Achievement(_)
                 | PauseRow::Network(_)
                 | PauseRow::Device(_)
+                | PauseRow::HintWhere
+                | PauseRow::HintGoal
+                | PauseRow::HintLater
         ) && !matches!(self, PauseRow::Hp(row) if !row.steps())
     }
 
@@ -378,6 +429,7 @@ impl PauseRow {
             PauseRow::Achievements => PausePage::Achievements,
             PauseRow::List => PausePage::List,
             PauseRow::Headphones => PausePage::Headphones,
+            PauseRow::Hint => PausePage::Hint,
             _ => return None,
         })
     }
@@ -436,12 +488,18 @@ pub struct PauseView {
     pub lit: usize,
     pub note: String,
     pub note_lines: usize,
+    /// AI HINT's answer, the lines in view as the panel wraps them, in place of the note.
+    pub answer: Option<Vec<String>>,
+    /// ASK ON PHONE's QR code, under the rows.
+    pub qr: Option<crate::hint::Qr>,
 }
 
 /// The panel in `pal`: a row a line, the lit one under the cursor, the ◀ ▶ round a value that
 /// steps and a › on a row that opens a page, and the lit row's description under them.
 pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
-    let held = rows_height(view.lines.len());
+    let rows_h = rows_height(view.lines.len());
+    let qr_h = view.qr.as_ref().map_or(0, |qr| qr_side(qr) + QR_GAP);
+    let held = rows_h + qr_h;
     let lines = view.note_lines.max(1);
     let mut panel = panel_face(
         PANEL_W,
@@ -450,6 +508,16 @@ pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
         true,
         pal,
     );
+    if let Some(qr) = &view.qr {
+        let [wx, wy, ww, _] = panel.well;
+        let side = qr_side(qr);
+        draw_qr(
+            &mut panel.face,
+            qr,
+            wx + ww.saturating_sub(side) / 2,
+            wy + rows_h + QR_GAP / 2,
+        );
+    }
     for (i, line) in view.lines.iter().enumerate() {
         let [x, y, w, _] = row_rect(panel.well, i as u32);
         // an achievement's title is cut short to leave its value room
@@ -472,13 +540,63 @@ pub fn pause_panel_face(view: &PauseView, pal: &Palette) -> UndoFace {
         over(&mut panel.face, &row_face(w, &row, pal), x, y);
     }
     let room = panel.well[2].saturating_sub(NOTE_X);
-    notes(
-        &mut panel,
-        &wrapped(&view.note, room, lines),
-        held + NOTE_GAP,
-        pal,
-    );
+    let said = match &view.answer {
+        Some(answer) => answer.clone(),
+        None => wrapped(&view.note, room, lines),
+    };
+    notes(&mut panel, &said, held + NOTE_GAP, pal);
     panel.face
+}
+
+/// How many art pixels a QR code's module takes each way: two, so a phone reads it off the
+/// screen from a hand's width away.
+const QR_PX: u32 = 2;
+/// The light border round the code, in modules, which a reader needs to find it.
+const QR_QUIET: u32 = 3;
+/// The room above and below the code.
+const QR_GAP: u32 = 4;
+
+/// How wide and tall a QR code is drawn, its border and all, in art pixels.
+fn qr_side(qr: &crate::hint::Qr) -> u32 {
+    (qr.size + 2 * QR_QUIET) * QR_PX
+}
+
+/// `qr` drawn on `face` from `(x, y)`: black on white whatever the palette, as a phone reads best.
+fn draw_qr(face: &mut UndoFace, qr: &crate::hint::Qr, x: u32, y: u32) {
+    let side = qr_side(qr) as i32;
+    let (x, y) = (x as i32, y as i32);
+    omega_ui::kit::pixel::fill(face, [x, y, side, side], [255, 255, 255]);
+    let at = (QR_QUIET * QR_PX) as i32;
+    for my in 0..qr.size {
+        for mx in 0..qr.size {
+            if qr.at(mx, my) {
+                let px = [
+                    x + at + (mx * QR_PX) as i32,
+                    y + at + (my * QR_PX) as i32,
+                    QR_PX as i32,
+                    QR_PX as i32,
+                ];
+                omega_ui::kit::pixel::fill(face, px, [0, 0, 0]);
+            }
+        }
+    }
+}
+
+/// How wide a note's line may run in the panel's well, in art pixels.
+pub fn note_room() -> u32 {
+    static ROOM: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *ROOM.get_or_init(|| {
+        let pal = omega_ui::kit::palette::palette(0);
+        let panel = panel_face(PANEL_W, panel_height(notes_height(1)), "", true, pal);
+        panel.well[2].saturating_sub(NOTE_X)
+    })
+}
+
+/// `text` wrapped to `room` art pixels a line, each of its paragraphs on lines of its own.
+pub fn wrapped_all(text: &str, room: u32) -> Vec<String> {
+    text.lines()
+        .flat_map(|para| wrapped(para, room, usize::MAX))
+        .collect()
 }
 
 /// `text` in at most `lines` lines `room` art pixels across, word by word; what does not fit
@@ -530,6 +648,7 @@ impl App {
                     matches!(undo, Some(PendingUndo::Load { .. })) && self.may_load_state()
                 }
                 PauseRow::States => !self.link_active() && !self.entries().is_empty(),
+                PauseRow::Hint => self.seated_cart().is_some(),
                 PauseRow::ExitGame => !self.single_cart(),
                 PauseRow::ScreenFilter | PauseRow::Blending => self.handheld(),
                 PauseRow::ColourCorrection => self.platform.colour_correction(),
@@ -572,6 +691,7 @@ impl App {
                 PausePage::Devices => (0..self.bluetooth.entries().len().min(u16::MAX as usize))
                     .map(|i| PauseRow::Device(i as u16))
                     .collect(),
+                PausePage::Hint => self.hint_rows(),
                 _ => Vec::new(),
             })
             .collect()
@@ -601,6 +721,7 @@ impl App {
 
     pub(crate) fn close_pause_menu(&mut self) {
         self.pause_menu = None;
+        self.forget_hint();
     }
 
     /// The menu's page while it is up, for the CONTROLS panel's sync.
@@ -681,6 +802,7 @@ impl App {
                     (false, true) => "LOCKED".to_string(),
                 }
             }
+            PauseRow::HintGoal | PauseRow::HintLater => return self.hint_value(row),
             _ => return None,
         })
     }
@@ -698,7 +820,9 @@ impl App {
                 Some(a) => format!("{} ({} points)", a.description, a.points),
                 None => String::new(),
             },
-            row => row.note().to_string(),
+            row => self
+                .hint_note(row)
+                .unwrap_or_else(|| row.note().to_string()),
         }
     }
 
@@ -718,6 +842,9 @@ impl App {
                     .min(rows.len().saturating_sub(LIST_SHOWN));
                 (from, LIST_SHOWN, 2)
             }
+            PausePage::Hint => (0, rows.len(), 3),
+            PausePage::HintPhone => (0, 0, 2),
+            PausePage::HintAnswer => (0, 0, crate::hint_menu::ANSWER_LINES),
             _ => (0, rows.len(), 1),
         };
         Some(PauseView {
@@ -734,19 +861,44 @@ impl App {
                         line.label.clone_from(&a.title);
                         line.dim = !a.unlocked;
                     }
-                    if let Some(name) = self.listed_name(row) {
+                    if let Some(name) = self.listed_name(row).or_else(|| self.hint_label(row)) {
                         line.label = name;
                     }
                     line
                 })
                 .collect(),
             lit: lit - from,
-            note: rows
-                .get(lit)
-                .map(|r| self.pause_note(*r))
-                .unwrap_or_default(),
+            note: match menu.page {
+                PausePage::HintPhone => match &self.hint.qr {
+                    Some((chat, _)) => format!(
+                        "Scan it with your phone's camera: {} opens with the question asked",
+                        chat.name()
+                    ),
+                    None => String::new(),
+                },
+                _ => rows
+                    .get(lit)
+                    .map(|r| self.pause_note(*r))
+                    .unwrap_or_default(),
+            },
             note_lines,
+            answer: (menu.page == PausePage::HintAnswer).then(|| {
+                self.answer_lines()
+                    .into_iter()
+                    .skip(self.hint.scroll)
+                    .take(crate::hint_menu::ANSWER_LINES)
+                    .collect()
+            }),
+            qr: match menu.page {
+                PausePage::HintPhone => self.hint.qr.as_ref().map(|(_, qr)| qr.clone()),
+                _ => None,
+            },
         })
+    }
+
+    /// AI HINT's answer as the panel wraps it, every line.
+    fn answer_lines(&self) -> Vec<String> {
+        wrapped_all(&self.hint_answer_text(), note_room())
     }
 
     pub(crate) fn pause_input(&mut self, action: Action) {
@@ -760,6 +912,10 @@ impl App {
             false => rows.first().copied().unwrap_or(PauseRow::Resume),
         };
         match action {
+            Action::GbaDown(Btn::Up | Btn::Down) if menu.page == PausePage::HintAnswer => {
+                let lines = self.answer_lines().len();
+                self.scroll_hint(action, lines);
+            }
             Action::GbaDown(Btn::Up) if !rows.is_empty() => {
                 self.pause_at(menu.page, step(&rows, row, false));
             }
@@ -849,9 +1005,14 @@ impl App {
     }
 
     fn choose_pause_row(&mut self, page: PausePage, row: PauseRow) {
+        if let Some(child) = self.choose_hint_row(row) {
+            return self.pause_at(child, row);
+        }
         if let Some(child) = row.child() {
-            if child == PausePage::List {
-                self.read_achievements();
+            match child {
+                PausePage::List => self.read_achievements(),
+                PausePage::Hint => self.read_hint(),
+                _ => {}
             }
             let first = self.pause_rows(child).first().copied();
             return self.pause_at(child, first.unwrap_or(row));

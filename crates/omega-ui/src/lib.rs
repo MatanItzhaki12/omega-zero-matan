@@ -80,7 +80,7 @@ pub use keyboard::{
     bottom_label, field_face, key_box, key_label, key_on, key_rect, keyboard_place, keyboard_title,
     keys_face, lit_key_face, row_len, window_face, Key, Keyboard, KeyboardFaces, KeyboardLook,
     KeyboardPlace, KeyboardScreen, KeyboardStale, Layer, BOTTOM, FIELD_H, KEYS_H, KEYS_W, KEY_COLS,
-    KEY_GAP, KEY_H, KEY_ROWS, KEY_W, MAX_TEXT,
+    KEY_GAP, KEY_H, KEY_ROWS, KEY_W, LONG_TEXT, MAX_TEXT,
 };
 pub use kit::badge::BadgeIcon;
 pub use kit::gauge::GaugeIcon;

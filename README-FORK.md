@@ -194,6 +194,7 @@ Side by Side. Each game's menu has them for that game alone.
 | Load State on Insert | On, Off: off starts every game from its beginning | On |
 | Save State on Eject | On, Off: the battery save is written either way | On |
 | Online Play › | The Name online rooms show and the Relay a room is opened through | |
+| Game Hints › | The AI Game Hint asks and the phone's chat app (see [Game Hint](#game-hint)) | |
 | Emulators › | Opens the EMULATORS panel below | |
 
 **GAMEPLAY › Emulators ›** (B goes back to GAMEPLAY)
@@ -256,7 +257,8 @@ goes straight to the save states without the menu flashing up first.
 
 | Page | Rows |
 |---|---|
-| MENU | Resume · Undo Save · Undo Load · States · Settings › · Restart · Exit Game |
+| MENU | Resume · Undo Save · Undo Load · States · Game Hint › · Settings › · Restart · Exit Game |
+| GAME HINT | Where You Are · Next Goal · After That · Ask on Phone › · Ask AI › (see [Game Hint](#game-hint)) |
 | SETTINGS | Display › · Gameplay › · Achievements › · Controls › |
 | DISPLAY | Screen Filter · Game Boy Palette · Color Correction · Frame Blending · Brightness · Blue Light Filter · Borders · PSP Screen (for this game) · DS Picture, Fulldex (a game it has layouts for), DS Screens and Swap Screens (DS) |
 | GAMEPLAY | Fast Forward · Fast Forward Sound · Rewind · Turbo Buttons · Run-Ahead (gpSP) · Rumble · Load State on Insert · Save State on Eject · Stick (PSP) · Touch Cursor (DS) |
@@ -277,6 +279,48 @@ goes straight to the save states without the menu flashing up first.
 - The DISPLAY page does not dim the game, and its panel sits at the bottom, so each change shows
   on the game as you make it.
 - B steps back one page, MENU closes the menu from any page, and holding MENU still ejects.
+
+## Game Hint
+
+**Game Hint ›**, in the in-game menu, says where you are in the game and what to do next. It
+needs no AI and sends nothing: it reads what RetroAchievements already knows of the game, so
+RetroAchievements must be on and signed in, and the game in its library.
+
+- **Where You Are** is the game's *rich presence*, the line its RetroAchievements page shows
+  while someone plays, as "Route 110, 4 badges, Team: Blaziken Lv 38".
+- **Next Goal** is the first story achievement not yet unlocked: sets mark the achievements that
+  follow the story (*progression*) and the one for beating it (*win*). A set that marks none is
+  read in its own order and its next locked achievement shown, marked GUESS. Progress is what
+  your account has unlocked, not what the save holds: a game played up to Gym 5 without
+  RetroAchievements still points at Gym 1.
+- **After That** keeps the two goals after the next hidden until A shows them.
+- **Ask on Phone ›** shows a QR code. Scanned with a phone's camera, it opens a chat app with the
+  question already typed in (the game, where you are and the next goal), and you send it: it
+  uses your own chat app's plan, whichever it is. The app is picked in Settings › Gameplay ›
+  Game Hints: ChatGPT (as it starts), Claude, Google AI (Google's AI Mode, made with Gemini; the
+  Gemini app takes no question in a link), Perplexity, Grok or Copilot. A link carries text
+  alone, so the phone's AI sees no screenshot.
+- **Ask AI ›** (for example **Ask Gemini**) is there once Settings has an AI service and its API
+  key. It sends the question and a screenshot of the game from the handheld, and shows the
+  answer in the menu; Up and Down scroll a long one. Each answer is billed by the service at
+  its API rates (Gemini's API has a free tier, enough for a few hints a day), not by a chat
+  plan, which a device cannot use. The screenshot leaves the handheld; DeepSeek, which reads no
+  pictures, is sent the text alone.
+
+**Settings › Gameplay › Game Hints ›**
+
+| Row | Choices | Default |
+|---|---|---|
+| AI on Handheld | Off, Gemini, Claude, ChatGPT, Grok, Mistral, DeepSeek, OpenRouter | Off |
+| API Key | SET or NONE for the service picked: A types it (up to 255 characters), Y clears it. Its note says where the service's keys are made | |
+| Model | The model asked: A names another, Y goes back to the default | Gemini `gemini-flash-latest`, Claude `claude-haiku-5-5`, ChatGPT `gpt-5-mini`, Grok `grok-4`, Mistral `mistral-small-latest`, DeepSeek `deepseek-chat`, OpenRouter `openrouter/auto` |
+| Free API Key | Gemini's API has a free tier, with a key from aistudio.google.com: A picks Gemini | |
+| Phone Chat | ChatGPT, Claude, Google AI, Perplexity, Grok, Copilot | ChatGPT |
+
+A key is long to type on the keyboard, so it can be written on a computer instead, in
+`Config/ai_keys.ini`, a line a service: `gemini_key = ...`, `claude_key = ...`, `chatgpt_key`,
+`grok_key`, `mistral_key`, `deepseek_key`, `openrouter_key`, and `<service>_model = ...` for a
+model of your own. The file holds secrets: keep the card to yourself.
 
 ## The POWER button
 
@@ -586,6 +630,7 @@ there:
 | RetroAchievements: hashing, the network, taking in answers | `omega-cheevos-hash`, `omega-cheevos-net`, `omega-cheevos-answers` |
 | Friends: the relays, sealing and opening, the list | `omega-friends` |
 | First boot's look-up of the date, time and zone | `omega-net-time` |
+| Game Hint's Ask AI: the screenshot and the request | `omega-ai-hint` |
 
 Each frame's animations step by the time between the last two frames the panel showed, as
 their swaps returned, rather than by when the frame began, which moves with how long recent
@@ -631,6 +676,7 @@ pauses under it). B, or the chord again, puts it away.
 | Row | Choices | Default |
 |---|---|---|
 | Friends | On, Off | On |
+| Friends List | START+MENU, which opens it anywhere: A opens it now | |
 | Name | The name friends and online rooms see: A types it | |
 | Friend Code | Yours, for friends to type | |
 | Show Online | On, Off: off, friends see you as offline | On |
@@ -684,6 +730,7 @@ None of the steps goes back, and B does nothing on them. Settings changes each l
 | `Labels/cart_shell.txt` | Cart shells as Slot and Cart Studio write them |
 | `Config/friends/key` | The handheld's friends key, readable only by root |
 | `Config/friends/friends.json` | Friends, requests either way, and the key what it plays is sealed with |
+| `Config/ai_keys.ini` | Game Hint's AI keys and models, `<service>_key` and `<service>_model` |
 
 New keys in `Config/omega-zero.state`. A card from before this fork reads each one as its default.
 
@@ -704,6 +751,8 @@ New keys in `Config/omega-zero.state`. A card from before this fork reads each o
 | `shelf`, `picked`, `picked_platform` | The shelf and the game the shelf was on when the handheld went off |
 | `menu_sounds`, `menu_music` | `1`, `0` |
 | `friends`, `friends_online`, `friends_game`, `friend_toasts` | `1`, `0`: Settings › Friends |
+| `hint_ai` | The service Game Hint's Ask AI sends to: `gemini`, `claude`, `chatgpt`, `grok`, `mistral`, `deepseek`, `openrouter`, or empty for none |
+| `hint_phone` | The chat app Ask on Phone opens: `chatgpt` (as it starts), `claude`, `google`, `perplexity`, `grok`, `copilot` |
 | `ds_screen`, `ds_layout`, `ds_fulldex`, `ds_cursor` | A DS game's Picture (`actual`, `fit`, `stretch`), Screens (`focus`, `picture`, `stacked`, `side-by-side`; `one-screen` from before reads as `focus`), Fulldex (`1`, `0`) and Touch Cursor (`hold`, `toggle`), where a game was not set for itself; each game's own in `Config/video_mode.ini`, `Config/ds_layout.ini`, `Config/ds_fulldex.ini` (`on`, `off`) and `Config/psp_stick.ini` |
 | `menu_sounds_volume`, `menu_music_volume` | `1` to `10` |
 | `test_updates` | `1` for Settings' Update to take test builds, `0` for releases |
@@ -827,6 +876,8 @@ Everything credited in the [README](README.md#credits-and-licence) still applies
   vendored in `crates/omega-cheevos/rcheevos`.
 - [smb2](https://github.com/vdavid/smb2) (MIT or Apache-2.0), Save Backup's
   Samba client.
+- [QR Code generator](https://github.com/nayuki/QR-Code-generator) by Project Nayuki (MIT),
+  Game Hint's QR codes.
 - Link play speaks [RetroArch](https://github.com/libretro/RetroArch)'s netplay protocol, lobby and
   LAN discovery as RetroArch does.
 - `libretro.h` from [libretro-common](https://github.com/libretro/libretro-common) (MIT), in

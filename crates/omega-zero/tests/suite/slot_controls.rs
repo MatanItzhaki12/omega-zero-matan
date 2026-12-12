@@ -166,11 +166,12 @@ fn a_tap_of_menu_in_a_game_opens_slots_menu_and_holds_the_game() {
     a.tick_ms(now + MENU_REVEAL_MS);
     let view = a.pause_view().expect("the menu never came up");
     assert_eq!(view.title, "MENU");
-    // no state saved, nothing to undo: Resume, Settings, Restart and Exit Game
+    // no state saved, nothing to undo: Resume, Game Hint, Settings, Restart and Exit Game
     assert_eq!(
         rows(&a),
         [
             PauseRow::Resume,
+            PauseRow::Hint,
             PauseRow::Settings,
             PauseRow::Restart,
             PauseRow::ExitGame
@@ -317,6 +318,7 @@ fn undo_save_takes_the_state_just_saved_back_for_thirty_seconds() {
             PauseRow::Resume,
             PauseRow::UndoSave,
             PauseRow::States,
+            PauseRow::Hint,
             PauseRow::Settings,
             PauseRow::Restart,
             PauseRow::ExitGame

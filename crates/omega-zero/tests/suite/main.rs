@@ -41,6 +41,7 @@ mod friends;
 mod gpsp;
 mod headphones;
 mod headphones_menu;
+mod hint;
 mod input;
 mod keyboard;
 mod keys;

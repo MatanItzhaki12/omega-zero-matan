@@ -58,8 +58,11 @@ const SYMBOLS: [&str; 4] = ["!@#$%^&*()", "`~-_=+[]{}", "\\|;:'\",.<>", "/?!@#$%
 
 pub const KEY_COLS: usize = 10;
 pub const KEY_ROWS: usize = 5;
-/// The longest passphrase wpa_supplicant takes.
+/// The longest passphrase wpa_supplicant takes: how much a keyboard takes unless told more.
 pub const MAX_TEXT: usize = 63;
+/// The most a keyboard can be told to take: room for an AI service's API key, the longest of
+/// which run past 160 characters.
+pub const LONG_TEXT: usize = 255;
 
 /// A key, in art pixels: odd sizes, so a label's ink (an odd width, 7 tall) has as much room
 /// on either side, and above as below.
@@ -122,6 +125,8 @@ pub struct Keyboard {
     pub layer: Layer,
     pub row: usize,
     pub col: usize,
+    /// How many characters it takes: `MAX_TEXT`, or up to `LONG_TEXT` for a long key.
+    pub limit: usize,
 }
 
 impl Default for Keyboard {
@@ -131,6 +136,7 @@ impl Default for Keyboard {
             layer: Layer::Lower,
             row: 1,
             col: 0,
+            limit: MAX_TEXT,
         }
     }
 }
@@ -189,7 +195,7 @@ impl Keyboard {
     }
 
     pub fn type_char(&mut self, c: char) {
-        if self.text.len() < MAX_TEXT {
+        if self.text.len() < self.limit.min(LONG_TEXT) {
             self.text.push(c);
         }
     }

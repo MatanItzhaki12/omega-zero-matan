@@ -157,6 +157,11 @@ pub struct AppState {
     pub friends_game: bool,
     /// A small toast says when a friend comes online or starts a game.
     pub friend_toasts: bool,
+    /// The AI service the in-game menu's Game Hint asks on the handheld, by its key name
+    /// (`gemini`, `claude`, ...), with the API key kept in `Config/ai_keys.ini`; empty for none.
+    pub hint_ai: String,
+    /// The chat app Game Hint's QR code opens on a phone, by its key name (`chatgpt`, ...).
+    pub hint_phone: String,
 }
 
 /// How many automatic backups a game may keep, as Saves › Auto Backup steps them: none, or
@@ -243,6 +248,8 @@ impl Default for AppState {
             friends_online: true,
             friends_game: true,
             friend_toasts: true,
+            hint_ai: String::new(),
+            hint_phone: "chatgpt".to_string(),
         }
     }
 }
@@ -580,6 +587,8 @@ const FIELDS: &[Field] = &[
     flag!("friends_online", friends_online),
     flag!("friends_game", friends_game),
     flag!("friend_toasts", friend_toasts),
+    text!("hint_ai", hint_ai),
+    text!("hint_phone", hint_phone),
 ];
 
 fn menu_volume(value: &str) -> Option<u8> {

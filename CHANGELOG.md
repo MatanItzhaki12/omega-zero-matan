@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- **Game Hint.** The in-game menu's new Game Hint says where you are and what to do next, from
+  what RetroAchievements knows of the game, with no AI and nothing sent: the game's rich
+  presence ("Route 110, 4 badges"), the next story achievement not yet unlocked, and, A on After
+  That, the two after it. **Ask on Phone** shows a QR code that opens ChatGPT, Claude, Google AI,
+  Perplexity, Grok or Copilot on a phone with the question already typed, on your own chat plan.
+  **Ask AI** sends the question and a screenshot from the handheld to Gemini, Claude, ChatGPT,
+  Grok, Mistral, DeepSeek or OpenRouter with your own API key, and shows the answer in the menu.
+  Settings › Gameplay › Game Hints picks the service, its key (typed, or written in
+  `Config/ai_keys.ini` on a computer) and model, and the phone's chat app, and says that
+  Gemini's API has a free tier.
+- Settings › Friends has a Friends List row saying START+MENU opens the list anywhere; A on it
+  opens it.
 - **Friends.** START and MENU together, on the shelf or over a game, open the friends list:
   friends online first, each with the game they play, and Add Friend, where a friend's code is
   typed. One of you types the other's code and the other accepts; nothing else to sign up for.

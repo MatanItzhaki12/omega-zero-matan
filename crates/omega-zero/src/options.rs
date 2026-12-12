@@ -5,8 +5,10 @@
 //!
 //! GAMEPLAY: Fast Forward's speed, its Sound and Rumble, which stood in CONFIGS, then Load State
 //! on Insert, Save State on Eject, Rewind, Turbo Buttons, Frame Blending and the Game Boy's
-//! Palette. Its last row, Emulators, opens EMULATORS: the core each system's games run on unless
-//! one was switched by hand in the core picker, and a row a system to put those back on it.
+//! Palette. Game Hints opens GAME HINTS (hint_settings.rs): the AI service the in-game menu's
+//! Game Hint asks, and the chat app its QR code opens. Its last row, Emulators, opens EMULATORS:
+//! the core each system's games run on unless one was switched by hand in the core picker, and
+//! a row a system to put those back on it.
 //!
 //! SHELF: Recents, Game Titles, the Clock's 12 or 24 hours, Lid Power Off, the Boot Animation,
 //! the opening's terminal, off unless switched on, and the Menu Sounds and Menu Music.
@@ -75,6 +77,9 @@ pub enum OptionsPage {
     /// Friends on or off, the handheld's name and friend code, and what friends see of it,
     /// opened from CONFIGS.
     Friends,
+    /// The AI service Game Hint asks, its key and model, and the chat app its QR code opens
+    /// (hint_settings.rs), opened from GAMEPLAY.
+    Hints,
     /// First boot's (setup.rs): waiting for the network's time, signing in to
     /// RetroAchievements or not, and the handheld's name.
     SetupTime,
@@ -127,6 +132,7 @@ impl OptionsPage {
             OptionsPage::Sound => "SOUND",
             OptionsPage::Ds => "NINTENDO DS",
             OptionsPage::Friends => "FRIENDS",
+            OptionsPage::Hints => "GAME HINTS",
             OptionsPage::SetupTime => "DATE & TIME",
             OptionsPage::SetupCheevos => "RETROACHIEVEMENTS",
             OptionsPage::SetupName => "YOUR NAME",
@@ -157,16 +163,25 @@ impl OptionsPage {
                 OptionRow::SaveOnEject,
                 OptionRow::OnlinePlay,
                 OptionRow::NintendoDs,
+                OptionRow::GameHints,
                 OptionRow::Emulators,
             ],
             OptionsPage::Online => &[OptionRow::OnlineName, OptionRow::Relay],
             OptionsPage::Friends => &[
                 OptionRow::FriendsOn,
+                OptionRow::FriendsOpen,
                 OptionRow::OnlineName,
                 OptionRow::FriendCode,
                 OptionRow::FriendsOnline,
                 OptionRow::FriendsGame,
                 OptionRow::FriendToasts,
+            ],
+            OptionsPage::Hints => &[
+                OptionRow::HintAi,
+                OptionRow::HintKey,
+                OptionRow::HintModel,
+                OptionRow::HintFree,
+                OptionRow::HintPhone,
             ],
             OptionsPage::SetupTime => &[OptionRow::SetupTime],
             OptionsPage::SetupCheevos => &[OptionRow::SetupSignIn, OptionRow::SetupSkip],
@@ -234,7 +249,8 @@ impl OptionsPage {
             OptionsPage::Gameplay
             | OptionsPage::Emulators
             | OptionsPage::Online
-            | OptionsPage::Ds => SettingsRow::Gameplay,
+            | OptionsPage::Ds
+            | OptionsPage::Hints => SettingsRow::Gameplay,
             OptionsPage::Shelf | OptionsPage::Sound => SettingsRow::Shelf,
             OptionsPage::Achievements => SettingsRow::Achievements,
             OptionsPage::Friends => SettingsRow::Friends,
@@ -261,6 +277,7 @@ impl OptionsPage {
             OptionsPage::Sound => Some((OptionsPage::Shelf, OptionRow::Sound)),
             OptionsPage::Online => Some((OptionsPage::Gameplay, OptionRow::OnlinePlay)),
             OptionsPage::Ds => Some((OptionsPage::Gameplay, OptionRow::NintendoDs)),
+            OptionsPage::Hints => Some((OptionsPage::Gameplay, OptionRow::GameHints)),
             OptionsPage::SavesGames => Some((OptionsPage::Saves, OptionRow::SavesSearch)),
             OptionsPage::GameSaves => Some((OptionsPage::SavesGames, OptionRow::SavesGame(0))),
             OptionsPage::SaveMenu => Some((OptionsPage::GameSaves, OptionRow::GameSaveMenu)),
@@ -344,6 +361,8 @@ pub enum OptionRow {
     DsScreen,
     /// GAMEPLAY's way into the NINTENDO DS panel.
     NintendoDs,
+    /// GAMEPLAY's way into the GAME HINTS panel.
+    GameHints,
     /// Whether Fulldex lays a DS game's two screens out as one unless switched for itself.
     DsFulldex,
     /// How a DS game's two screens show unless set for itself, where Fulldex does not.
@@ -404,6 +423,8 @@ pub enum OptionRow {
     /// FRIENDS in Settings: friends on or off, the handheld's friend code, whether friends see
     /// it online and the game it plays, and the toasts of theirs.
     FriendsOn,
+    /// What opens the friends list from anywhere, START and MENU: A opens it now.
+    FriendsOpen,
     FriendCode,
     FriendsOnline,
     FriendsGame,
@@ -426,6 +447,13 @@ pub enum OptionRow {
     SetupSignIn,
     SetupSkip,
     SetupDone,
+    /// GAME HINTS: the AI service Ask AI sends to, its key and model, Gemini's free tier, and
+    /// the chat app Ask on Phone opens.
+    HintAi,
+    HintKey,
+    HintModel,
+    HintFree,
+    HintPhone,
 }
 
 impl OptionRow {
@@ -445,6 +473,7 @@ impl OptionRow {
                 | OptionRow::Labels
                 | OptionRow::OnlinePlay
                 | OptionRow::NintendoDs
+                | OptionRow::GameHints
                 | OptionRow::OnlineName
                 | OptionRow::BackupNas
                 | OptionRow::BackupUser
@@ -462,7 +491,10 @@ impl OptionRow {
                 | OptionRow::FolderItem(_)
                 | OptionRow::FriendAdd
                 | OptionRow::Friend(_)
+                | OptionRow::FriendsOpen
                 | OptionRow::SetupSignIn
+                | OptionRow::HintKey
+                | OptionRow::HintModel
         )
     }
 
@@ -498,6 +530,7 @@ impl OptionRow {
                     | OptionRow::SetupTime
                     | OptionRow::SetupSkip
                     | OptionRow::SetupDone
+                    | OptionRow::HintFree
             )
             && !matches!(self, OptionRow::Hp(row) if !row.steps())
     }
@@ -546,6 +579,7 @@ impl OptionRow {
             OptionRow::PspScreen => "PSP Screen",
             OptionRow::DsScreen => "Picture",
             OptionRow::NintendoDs => "Nintendo DS",
+            OptionRow::GameHints => "Game Hints",
             OptionRow::DsFulldex => "Fulldex",
             OptionRow::DsLayout => "Screens",
             OptionRow::DsCursor => "Touch Cursor",
@@ -582,6 +616,7 @@ impl OptionRow {
             OptionRow::FolderNew => "New Folder",
             OptionRow::Hp(row) => row.label(),
             OptionRow::FriendsOn => "Friends",
+            OptionRow::FriendsOpen => "Friends List",
             OptionRow::FriendCode => "Friend Code",
             OptionRow::FriendsOnline => "Show Online",
             OptionRow::FriendsGame => "Show Game",
@@ -597,6 +632,11 @@ impl OptionRow {
             OptionRow::SetupSignIn => "Sign In",
             OptionRow::SetupSkip => "Skip",
             OptionRow::SetupDone => "Continue",
+            OptionRow::HintAi => "AI on Handheld",
+            OptionRow::HintKey => "API Key",
+            OptionRow::HintModel => "Model",
+            OptionRow::HintFree => "Free API Key",
+            OptionRow::HintPhone => "Phone Chat",
         }
     }
 
@@ -644,6 +684,7 @@ impl OptionRow {
             OptionRow::PspScreen => "Fit fills the width; each game can differ",
             OptionRow::DsScreen => "Integer keeps pixels even; R2 in a game steps it",
             OptionRow::NintendoDs => "The two screens and the touch screen",
+            OptionRow::GameHints => "AI keys and the phone chat for Game Hint",
             OptionRow::DsFulldex => "Pokémon's two screens as one; each game can differ",
             OptionRow::DsLayout => "How both show without Fulldex; each game can differ",
             OptionRow::DsCursor => "L2 touches with the D-pad and A; each game can differ",
@@ -674,6 +715,7 @@ impl OptionRow {
             OptionRow::RestoreItem(_) => "A copies it to the handheld",
             OptionRow::Hp(row) => row.note(),
             OptionRow::FriendsOn => "See friends and what they play",
+            OptionRow::FriendsOpen => "Press START+MENU anywhere to open it",
             OptionRow::FriendCode => "Friends type this to add you",
             OptionRow::FriendsOnline => "Off, friends see you as offline",
             OptionRow::FriendsGame => "Whether friends see what you play",
@@ -685,6 +727,11 @@ impl OptionRow {
             OptionRow::SetupSignIn => "Your account, for achievements and your name",
             OptionRow::SetupSkip => "Settings can sign in later",
             OptionRow::SetupDone => "Friends and online rooms see this name",
+            OptionRow::HintAi => "Game Hint asks it, with your own API key",
+            OptionRow::HintFree => "Gemini's API has a free tier: A picks it",
+            OptionRow::HintPhone => "The app Game Hint's QR code opens",
+            // the service's own: `App::hints_note`
+            OptionRow::HintKey | OptionRow::HintModel => "",
             // a friend's own: `App::friends_note`
             OptionRow::FriendRequest(_)
             | OptionRow::Friend(_)
@@ -716,6 +763,9 @@ pub enum Step {
     BackupPassword,
     NasAddress,
     NewFolder,
+    /// Game Hints: the AI service's API key, and the model to ask, blank for its default.
+    AiKey,
+    AiModel,
 }
 
 impl Step {
@@ -723,7 +773,11 @@ impl Step {
     fn may_be_empty(self) -> bool {
         matches!(
             self,
-            Step::BackupUser | Step::BackupPassword | Step::RenameBackup
+            Step::BackupUser
+                | Step::BackupPassword
+                | Step::RenameBackup
+                | Step::AiKey
+                | Step::AiModel
         )
     }
 }
@@ -749,6 +803,9 @@ impl SignIn {
             Step::SearchGames => "Part of a game's name".to_string(),
             Step::RenameBackup => "A name for this backup, blank for its date".to_string(),
             Step::Password => format!("RetroAchievements password for {}", self.user),
+            // `user` holds the service's name
+            Step::AiKey => format!("Your {} API key", self.user),
+            Step::AiModel => format!("{} model, blank for its default", self.user),
         }
     }
 }
@@ -946,7 +1003,7 @@ impl App {
             OptionRow::Relay => relay_word(s.relay).to_string(),
             OptionRow::PspScreen => self.psp_screen().word().to_string(),
             OptionRow::DsScreen => self.ds_screen().word_for(Platform::Nds).to_string(),
-            OptionRow::NintendoDs => String::new(),
+            OptionRow::NintendoDs | OptionRow::GameHints => String::new(),
             OptionRow::DsFulldex => on_off(s.ds_fulldex),
             OptionRow::DsLayout => self.ds_layout_default().word().to_string(),
             OptionRow::DsCursor => match self.ds_cursor_default() {
@@ -986,6 +1043,12 @@ impl App {
             | OptionRow::GameBackupsHeading => self.saves_text(row),
             OptionRow::Hp(row) => self.headphones_value(row),
             OptionRow::FriendsOn => on_off(s.friends),
+            OptionRow::FriendsOpen => "START+MENU".to_string(),
+            OptionRow::HintAi
+            | OptionRow::HintKey
+            | OptionRow::HintModel
+            | OptionRow::HintFree
+            | OptionRow::HintPhone => self.hints_text(row),
             OptionRow::FriendCode => self.friend_code().unwrap_or("OFF").to_string(),
             OptionRow::FriendsOnline => on_off(s.friends_online),
             OptionRow::FriendsGame => on_off(s.friends_game),
@@ -1106,6 +1169,7 @@ impl App {
             | OptionRow::Emulators
             | OptionRow::OnlinePlay
             | OptionRow::NintendoDs
+            | OptionRow::GameHints
             | OptionRow::OnlineName => return,
             OptionRow::DsLayout => {
                 self.state.ds_layout = self.ds_layout_default().step(right).as_str().to_string();
@@ -1171,7 +1235,14 @@ impl App {
             | OptionRow::SetupTime
             | OptionRow::SetupSignIn
             | OptionRow::SetupSkip
-            | OptionRow::SetupDone => return,
+            | OptionRow::SetupDone
+            | OptionRow::FriendsOpen
+            | OptionRow::HintKey
+            | OptionRow::HintModel
+            | OptionRow::HintFree => return,
+            OptionRow::HintAi | OptionRow::HintPhone => {
+                return self.change_hint_option(row, right);
+            }
             OptionRow::FriendsOn => {
                 s.friends = !s.friends;
                 self.switch_friends();
@@ -1243,6 +1314,7 @@ impl App {
                 row => self
                     .backup_note(row)
                     .or_else(|| self.saves_note(row))
+                    .or_else(|| self.hints_note(row))
                     .unwrap_or_else(|| row.note().to_string()),
             },
         })
@@ -1312,6 +1384,9 @@ impl App {
             {
                 self.backup_press(row);
             }
+            Action::GbaDown(btn @ (Btn::A | Btn::Y))
+                if page == OptionsPage::Hints && self.hints_press(row, btn) => {}
+            Action::GbaDown(Btn::A) if row == OptionRow::FriendsOpen => self.toggle_friends(),
             Action::GbaDown(Btn::B) if page == OptionsPage::Folder && self.folder_back() => {}
             Action::GbaDown(Btn::A) if row == OptionRow::Account => self.open_sign_in(),
             Action::GbaDown(Btn::A) if row == OptionRow::OnlineName => self.open_online_name(),
@@ -1321,6 +1396,10 @@ impl App {
             ),
             Action::GbaDown(Btn::A) if row == OptionRow::NintendoDs => self.go(
                 Phase::Options(OptionsScreen::new(OptionsPage::Ds)),
+                Dir::Deeper,
+            ),
+            Action::GbaDown(Btn::A) if row == OptionRow::GameHints => self.go(
+                Phase::Options(OptionsScreen::new(OptionsPage::Hints)),
                 Dir::Deeper,
             ),
             Action::GbaDown(Btn::A) if row == OptionRow::Sound => self.go(
@@ -1378,15 +1457,26 @@ impl App {
 
     /// The keyboard slides in over the panel for `step`, `text` already typed.
     pub(crate) fn open_typing(&mut self, step: Step, text: String) {
+        self.open_typing_for(step, text, "");
+    }
+
+    /// As [`App::open_typing`], for `who`: the service a key is for. A key takes as many
+    /// characters as the longest service's.
+    pub(crate) fn open_typing_for(&mut self, step: Step, text: String, who: &str) {
         let Phase::Options(screen) = &mut self.phase else {
             return;
         };
         let before = Phase::Options(screen.clone());
+        let limit = match step {
+            Step::AiKey | Step::AiModel => omega_ui::LONG_TEXT,
+            _ => omega_ui::MAX_TEXT,
+        };
         screen.typing = Some(SignIn {
             step,
-            user: String::new(),
+            user: who.to_string(),
             keys: Keyboard {
                 text,
+                limit,
                 ..Keyboard::default()
             },
         });
@@ -1478,6 +1568,11 @@ impl App {
                 screen.typing = None;
                 self.slide_from(before, Dir::Back);
                 self.rename_typed(&typed);
+            }
+            step @ (Step::AiKey | Step::AiModel) => {
+                screen.typing = None;
+                self.slide_from(before, Dir::Back);
+                self.hint_typed(step, &typed);
             }
             // from the user name to the password the keyboard stays where it is
             Step::User => {

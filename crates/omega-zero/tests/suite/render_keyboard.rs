@@ -319,6 +319,7 @@ fn the_keyboard_draws_every_state_flow_html_shows() {
             layer,
             row,
             col,
+            ..Keyboard::default()
         };
         let (_d, mut f) = keyboard_up(&mut c, colour, BackdropStyle::Grid, keys);
         let px = frame(&mut f, &mut c, name);

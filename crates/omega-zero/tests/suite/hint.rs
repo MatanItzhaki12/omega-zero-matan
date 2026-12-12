@@ -1,0 +1,336 @@
+//! Game Hint in the in-game menu: what it says without RetroAchievements, Ask on Phone's QR
+//! code, Ask AI with a stand-in for the service, and Settings › Gameplay › Game Hints, where the
+//! service, its key and the phone's chat app are picked. Nothing here reaches the network.
+
+use std::sync::{Arc, Mutex};
+
+use omega_input::{Action, Btn};
+use omega_store::{read_app_state, AppState};
+use omega_zero::app::{App, Phase};
+use omega_zero::hint_ai::{keyed, Ask, Provider};
+use omega_zero::nav::Dir;
+use omega_zero::options::{OptionRow, OptionsPage, OptionsScreen};
+use omega_zero::pause_menu::{PausePage, PauseRow, MENU_REVEAL_MS};
+
+use crate::common::{app_playing_as, tmp_root_with_carts};
+
+fn press(a: &mut App, btn: Btn) {
+    a.apply(Action::GbaDown(btn));
+    a.apply(Action::GbaUp(btn));
+    a.finish_slide();
+}
+
+fn open_menu(a: &mut App) {
+    let now = a.now();
+    a.apply(Action::QuickMenu);
+    a.tick_ms(now + MENU_REVEAL_MS);
+}
+
+fn rows(a: &App) -> Vec<PauseRow> {
+    a.pause_view()
+        .map(|v| v.lines.iter().map(|l| l.row).collect())
+        .unwrap_or_default()
+}
+
+fn page(a: &App) -> Option<PausePage> {
+    a.pause_page()
+}
+
+/// The cursor down to `row` on the page up, and A on it.
+fn choose(a: &mut App, row: PauseRow) {
+    for _ in 0..12 {
+        let view = a.pause_view().expect("the menu is not up");
+        if view.lines[view.lit].row == row {
+            return press(a, Btn::A);
+        }
+        press(a, Btn::Down);
+    }
+    panic!("no {row:?} in {:?}", rows(a));
+}
+
+/// Emerald in play, Game Hint's page open; `state` is the card's state but for the cart.
+fn on_hint_page(state: AppState) -> (tempfile::TempDir, App) {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    let mut a = app_playing_as(d.path(), state);
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    assert_eq!(page(&a), Some(PausePage::Hint));
+    (d, a)
+}
+
+#[test]
+fn game_hint_says_where_you_are_and_offers_the_phone_without_an_ai_set() {
+    let (_d, a) = on_hint_page(AppState::default());
+    assert_eq!(
+        rows(&a),
+        [PauseRow::HintWhere, PauseRow::HintGoal, PauseRow::HintPhone]
+    );
+    let view = a.pause_view().unwrap();
+    assert_eq!(view.title, "GAME HINT");
+    // RetroAchievements is off on this card: the page says so rather than nothing
+    assert!(!view.note.is_empty());
+    let hint = a.hint().expect("nothing was read");
+    assert_eq!(hint.game, "Emerald");
+    assert_eq!(hint.system, "Game Boy Advance");
+    assert!(!hint.found);
+    assert_eq!(view.lines[2].label, "Ask ChatGPT on Phone");
+}
+
+#[test]
+fn ask_on_phone_shows_a_qr_code_of_the_chat_with_the_question_in_it() {
+    let (_d, mut a) = on_hint_page(AppState {
+        hint_phone: "claude".into(),
+        ..AppState::default()
+    });
+    let link = a.phone_link().unwrap();
+    assert!(
+        link.starts_with("https://claude.ai/new?q=I%27m+playing+Emerald+on+the+Game+Boy+Advance."),
+        "{link}"
+    );
+    choose(&mut a, PauseRow::HintPhone);
+    assert_eq!(page(&a), Some(PausePage::HintPhone));
+    let view = a.pause_view().unwrap();
+    let qr = view.qr.expect("no QR code");
+    assert!(qr.size >= 21 && qr.size <= omega_zero::hint::QR_MAX);
+    assert!(view.note.contains("Claude"), "{}", view.note);
+    // B goes back to the page, on Ask on Phone
+    press(&mut a, Btn::B);
+    assert_eq!(page(&a), Some(PausePage::Hint));
+    assert_eq!(
+        a.pause_view().map(|v| v.lines[v.lit].row),
+        Some(PauseRow::HintPhone)
+    );
+}
+
+/// The card's key for `provider`, written as a computer would.
+fn key_on_card(d: &tempfile::TempDir, provider: Provider, key: &str) {
+    omega_zero::hint_ai::keep(d.path(), provider, "key", key).unwrap();
+}
+
+#[test]
+fn ask_ai_sends_the_question_with_the_key_and_shows_the_answer() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    key_on_card(&d, Provider::Gemini, "AIza-test");
+    let mut a = app_playing_as(
+        d.path(),
+        AppState {
+            hint_ai: "gemini".into(),
+            ..AppState::default()
+        },
+    );
+    let asked: Arc<Mutex<Vec<Ask>>> = Arc::default();
+    let seen = asked.clone();
+    let answer = (1..=40)
+        .map(|i| format!("Step {i} of the way."))
+        .collect::<Vec<_>>()
+        .join(" ");
+    a.use_hint_asker(move |ask| {
+        seen.lock().unwrap().push(ask.clone());
+        Ok(answer.clone())
+    });
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    assert_eq!(rows(&a).last(), Some(&PauseRow::HintAi));
+    choose(&mut a, PauseRow::HintAi);
+    assert_eq!(page(&a), Some(PausePage::HintAnswer));
+    let start = std::time::Instant::now();
+    while a.hint_answer_text().starts_with("Asking") {
+        assert!(start.elapsed().as_secs() < 5, "no answer came");
+        let now = a.now();
+        a.tick_ms(now + 16);
+    }
+    let ask = asked.lock().unwrap()[0].clone();
+    assert_eq!(ask.provider, Provider::Gemini);
+    assert_eq!(ask.key, "AIza-test");
+    assert!(ask.question.contains("Emerald"), "{}", ask.question);
+    let view = a.pause_view().unwrap();
+    let shown = view.answer.expect("no answer shown");
+    assert_eq!(shown.len(), omega_zero::hint_menu::ANSWER_LINES);
+    assert!(shown[0].starts_with("Step 1 "), "{shown:?}");
+    // the answer is longer than the panel: Down scrolls it, Up back
+    press(&mut a, Btn::Down);
+    assert_ne!(a.pause_view().unwrap().answer.unwrap()[0], shown[0]);
+    press(&mut a, Btn::Up);
+    assert_eq!(a.pause_view().unwrap().answer.unwrap()[0], shown[0]);
+    // shown again on coming back, not asked anew
+    press(&mut a, Btn::B);
+    choose(&mut a, PauseRow::HintAi);
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}
+
+#[test]
+fn a_refused_question_says_why() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    key_on_card(&d, Provider::Claude, "sk-ant-test");
+    let mut a = app_playing_as(
+        d.path(),
+        AppState {
+            hint_ai: "claude".into(),
+            ..AppState::default()
+        },
+    );
+    a.use_hint_asker(|_| Err("invalid x-api-key".to_string()));
+    open_menu(&mut a);
+    choose(&mut a, PauseRow::Hint);
+    choose(&mut a, PauseRow::HintAi);
+    let start = std::time::Instant::now();
+    while a.hint_answer_text().starts_with("Asking") {
+        assert!(start.elapsed().as_secs() < 5, "no answer came");
+        let now = a.now();
+        a.tick_ms(now + 16);
+    }
+    assert_eq!(
+        a.hint_answer_text(),
+        "Claude could not answer: invalid x-api-key"
+    );
+}
+
+/// Settings › Gameplay › Game Hints, open.
+fn on_hints_settings() -> (tempfile::TempDir, App) {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    let mut a = crate::common::boot(d.path());
+    a.go(
+        Phase::Options(OptionsScreen::new(OptionsPage::Gameplay)),
+        Dir::Deeper,
+    );
+    a.finish_slide();
+    while !matches!(a.phase(), Phase::Options(s) if s.row == OptionRow::GameHints) {
+        press(&mut a, Btn::Down);
+    }
+    press(&mut a, Btn::A);
+    assert!(matches!(a.phase(), Phase::Options(s) if s.page == OptionsPage::Hints));
+    (d, a)
+}
+
+fn to_row(a: &mut App, row: OptionRow) {
+    while !matches!(a.phase(), Phase::Options(s) if s.row == row) {
+        press(a, Btn::Down);
+    }
+}
+
+#[test]
+fn game_hints_picks_the_ai_and_keeps_its_key_typed_on_the_keyboard() {
+    let (d, mut a) = on_hints_settings();
+    assert_eq!(a.option_text(OptionRow::HintAi), "OFF");
+    assert_eq!(a.option_text(OptionRow::HintFree), "GEMINI");
+    // the free tier's row picks Gemini
+    to_row(&mut a, OptionRow::HintFree);
+    press(&mut a, Btn::A);
+    assert_eq!(a.option_text(OptionRow::HintAi), "GEMINI");
+    assert_eq!(read_app_state(d.path()).hint_ai, "gemini");
+    assert_eq!(a.option_text(OptionRow::HintKey), "NONE");
+    assert_eq!(a.option_text(OptionRow::HintModel), "gemini-flash-latest");
+    // A on API Key: the keyboard, which takes a key longer than a passphrase
+    to_row(&mut a, OptionRow::HintKey);
+    let note = a.options_view().unwrap().note;
+    assert!(note.contains("aistudio.google.com"), "{note}");
+    press(&mut a, Btn::A);
+    let typing = a.typing().expect("no keyboard");
+    assert_eq!(typing.prompt, "Your Gemini API key");
+    for _ in 0..100 {
+        press(&mut a, Btn::A);
+    }
+    assert_eq!(a.typing().unwrap().keys.text.len(), 100);
+    press(&mut a, Btn::Start);
+    assert!(a.typing().is_none());
+    assert_eq!(keyed(d.path(), Provider::Gemini).key.len(), 100);
+    assert_eq!(a.option_text(OptionRow::HintKey), "SET");
+    // Y clears it
+    press(&mut a, Btn::Y);
+    assert_eq!(a.option_text(OptionRow::HintKey), "NONE");
+    // Left from Gemini goes back to off, Right on through the services
+    to_row(&mut a, OptionRow::HintAi);
+    press(&mut a, Btn::Left);
+    assert_eq!(a.option_text(OptionRow::HintAi), "OFF");
+    press(&mut a, Btn::Left);
+    assert_eq!(a.option_text(OptionRow::HintAi), "OPENROUTER");
+}
+
+#[test]
+fn the_phone_chat_steps_through_the_apps_and_is_kept() {
+    let (d, mut a) = on_hints_settings();
+    to_row(&mut a, OptionRow::HintPhone);
+    assert_eq!(a.option_text(OptionRow::HintPhone), "CHATGPT");
+    press(&mut a, Btn::Right);
+    assert_eq!(a.option_text(OptionRow::HintPhone), "CLAUDE");
+    press(&mut a, Btn::Right);
+    assert_eq!(a.option_text(OptionRow::HintPhone), "GOOGLE AI");
+    assert_eq!(read_app_state(d.path()).hint_phone, "google");
+}
+
+#[test]
+fn friends_settings_say_start_and_menu_open_the_list() {
+    let d = tmp_root_with_carts(&["Emerald"]);
+    let mut a = crate::common::boot(d.path());
+    a.go(
+        Phase::Options(OptionsScreen::new(OptionsPage::Friends)),
+        Dir::Deeper,
+    );
+    a.finish_slide();
+    to_row(&mut a, OptionRow::FriendsOpen);
+    assert_eq!(a.option_text(OptionRow::FriendsOpen), "START+MENU");
+    let note = a.options_view().unwrap().note;
+    assert!(note.contains("START+MENU"), "{note}");
+    press(&mut a, Btn::A);
+    assert!(a.friends_view().is_some(), "A opened no friends list");
+}
+
+/// `face` as a PNG in `SCRATCH_PNG_DIR`, where that is set, to look at.
+fn keep_png(face: &omega_ui::UndoFace, name: &str) {
+    let Ok(dir) = std::env::var("SCRATCH_PNG_DIR") else {
+        return;
+    };
+    let path = format!(
+        "{dir}/hint-{name}-{}x{}.png",
+        omega_gfx::out_w(),
+        omega_gfx::out_h()
+    );
+    let file = std::fs::File::create(&path).expect("create png");
+    let mut e = png::Encoder::new(std::io::BufWriter::new(file), face.w, face.h);
+    e.set_color(png::ColorType::Rgba);
+    e.set_depth(png::BitDepth::Eight);
+    e.write_header()
+        .expect("png header")
+        .write_image_data(&face.rgba)
+        .expect("png data");
+}
+
+#[test]
+fn every_hint_page_fits_the_screen_the_qr_code_whole() {
+    use omega_zero::pause_menu::pause_panel_face;
+    let (_d, mut a) = on_hint_page(AppState::default());
+    let pal = omega_ui::kit::palette::palette(0);
+    let [_, page_h] = omega_ui::kit::layout::page();
+    let face = pause_panel_face(&a.pause_view().unwrap(), pal);
+    keep_png(&face, "page");
+    assert!(face.h <= page_h, "GAME HINT is {} tall of {page_h}", face.h);
+    choose(&mut a, PauseRow::HintPhone);
+    let view = a.pause_view().unwrap();
+    let qr = view.qr.clone().unwrap();
+    let face = pause_panel_face(&view, pal);
+    keep_png(&face, "phone");
+    assert!(
+        face.h <= page_h,
+        "ASK ON PHONE is {} tall of {page_h}",
+        face.h
+    );
+    // the largest code a link may make fits too
+    let biggest = omega_zero::hint::Qr {
+        size: omega_zero::hint::QR_MAX,
+        dark: vec![true; (omega_zero::hint::QR_MAX * omega_zero::hint::QR_MAX) as usize],
+    };
+    let face = pause_panel_face(
+        &omega_zero::pause_menu::PauseView {
+            qr: Some(biggest),
+            ..view
+        },
+        pal,
+    );
+    assert!(
+        face.h <= page_h,
+        "a {}-module code is {} tall of {page_h}",
+        omega_zero::hint::QR_MAX,
+        face.h
+    );
+    assert!(qr.size <= omega_zero::hint::QR_MAX);
+}
