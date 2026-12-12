@@ -18,8 +18,8 @@ use omega_input::{Action, Btn};
 
 use crate::app::App;
 use crate::hint::{next_goals, Chat, Hint, Qr, QR_MAX};
-use crate::hint_settings::stepped;
 use crate::hint_ai::{Ask, Provider};
+use crate::hint_settings::stepped;
 use crate::pause_menu::{PausePage, PauseRow};
 
 /// How many lines of an answer AI HINT shows at once; Up and Down scroll the rest.
@@ -196,8 +196,9 @@ impl App {
             true => omega_store::ini::remove(&config, DONE_FILE, &key),
             false => {
                 let ids: Vec<String> = marked.iter().map(u32::to_string).collect();
-                std::fs::create_dir_all(&config)
-                    .and_then(|()| omega_store::ini::write(&config, DONE_FILE, &key, &ids.join(",")))
+                std::fs::create_dir_all(&config).and_then(|()| {
+                    omega_store::ini::write(&config, DONE_FILE, &key, &ids.join(","))
+                })
             }
         };
         if let Err(e) = kept {

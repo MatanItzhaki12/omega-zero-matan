@@ -297,7 +297,10 @@ mod tests {
         assert_eq!(titles, ["Badge 3", "Win"]);
         assert!(!beaten);
         let all: Vec<u32> = set.iter().map(|s| s.id).collect();
-        assert!(next_goals(&set, &all).2, "every story goal marked is the story done");
+        assert!(
+            next_goals(&set, &all).2,
+            "every story goal marked is the story done"
+        );
     }
 
     #[test]

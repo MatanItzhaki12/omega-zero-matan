@@ -4,10 +4,10 @@
 
 use std::sync::{Arc, Mutex};
 
+use omega_cheevos::{Kind, Step};
 use omega_input::{Action, Btn};
 use omega_store::{read_app_state, AppState};
 use omega_zero::app::{App, Phase};
-use omega_cheevos::{Kind, Step};
 use omega_zero::hint_ai::{keyed, Ask, Provider};
 use omega_zero::nav::Dir;
 use omega_zero::options::{OptionRow, OptionsPage, OptionsScreen};
@@ -492,7 +492,11 @@ fn every_hint_page_fits_the_screen_the_qr_code_whole() {
     press(&mut a, Btn::Down);
     let face = pause_panel_face(&a.pause_view().unwrap(), pal);
     keep_png(&face, "goal");
-    assert!(face.h <= page_h, "GAME HINT with goals is {} tall of {page_h}", face.h);
+    assert!(
+        face.h <= page_h,
+        "GAME HINT with goals is {} tall of {page_h}",
+        face.h
+    );
     for _ in 0..2 {
         press(&mut a, Btn::Down);
     }
