@@ -632,8 +632,9 @@ void oc_achievements(oc_achievement_fn each, void* user) {
 /* Hands each of the game's achievements to `each` in the set's own order, the order the site
    lists them in, with its kind: standard, missable, progression or win. A game's story is the
    progression ones in that order, then the win. */
-typedef void (*oc_story_fn)(void* user, const char* title, const char* description,
-                            uint32_t points, uint32_t kind, int unlocked);
+typedef void (*oc_story_fn)(void* user, uint32_t id, const char* title,
+                            const char* description, uint32_t points, uint32_t kind,
+                            int unlocked);
 
 void oc_story(oc_story_fn each, void* user) {
   if (!client || !rc_client_is_game_loaded(client))
@@ -665,7 +666,7 @@ void oc_story(oc_story_fn each, void* user) {
   }
   for (uint32_t i = 0; i < n; i++) {
     a = found[i];
-    each(user, a->title, a->description, a->points, a->type,
+    each(user, a->id, a->title, a->description, a->points, a->type,
          a->state == RC_CLIENT_ACHIEVEMENT_STATE_UNLOCKED);
   }
 }

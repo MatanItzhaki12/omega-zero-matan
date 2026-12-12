@@ -31,7 +31,8 @@ pub struct PlayLog {
     dirty: bool,
 }
 
-fn key(platform: Platform, stem: &str) -> String {
+/// A game's name in the card's lists: `gba/<stem>`.
+pub(crate) fn key(platform: Platform, stem: &str) -> String {
     format!("{}/{stem}", platform.dir_name().to_ascii_lowercase())
 }
 

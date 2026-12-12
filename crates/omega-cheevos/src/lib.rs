@@ -135,6 +135,7 @@ type AchievementFn = extern "C" fn(
 
 type StoryFn = extern "C" fn(
     user: *mut c_void,
+    id: u32,
     title: *const c_char,
     description: *const c_char,
     points: u32,
@@ -582,6 +583,8 @@ impl Kind {
 /// One of the game's achievements in the set's own order, with its kind.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Step {
+    /// The achievement's id on RetroAchievements, which stays as its title is edited.
+    pub id: u32,
     pub title: String,
     pub description: String,
     pub points: u32,
@@ -888,6 +891,7 @@ pub fn achievements() -> Vec<Achievement> {
 pub fn story() -> Vec<Step> {
     extern "C" fn each(
         user: *mut c_void,
+        id: u32,
         title: *const c_char,
         description: *const c_char,
         points: u32,
@@ -897,6 +901,7 @@ pub fn story() -> Vec<Step> {
         // SAFETY: `user` is the Vec handed to oc_story below, alive through its call
         let list = unsafe { &mut *(user as *mut Vec<Step>) };
         list.push(Step {
+            id,
             title: text(title),
             description: text(description),
             points,

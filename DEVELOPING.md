@@ -137,7 +137,8 @@ task fmt
   `tests/suite/friends.rs`; `omega-friends/tests/two_handhelds.rs` drives the protocol alone.
   `OMEGA_FRIENDS=live` makes a desktop build use the real relays.
 - Game Hint's Ask AI never reaches a service in tests: `App::use_hint_asker` puts a stand-in in
-  curl's place, as in `tests/suite/hint.rs`.
+  curl's place, and `App::use_hint_story` a game's achievements in RetroAchievements', as in
+  `tests/suite/hint.rs`.
 - Render tests compare frames against `assets/ui/flow` and the kit's storybook.
 - A core's own behaviour is tested against the real core where one is vendored. Tests that
   need the network or a real Samba server are ignored, or pass at once without one.

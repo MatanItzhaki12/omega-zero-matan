@@ -8,6 +8,10 @@
 //! read in its own order instead, the first achievement still locked taken for the next goal,
 //! which is rougher and said to be.
 //!
+//! An account knows only what was unlocked while it watched, so a save played without it is
+//! further on than its achievements. The player marks the goals behind them as done (A on Next
+//! Goal), kept for each game in `Config/hint_done.ini`, and the goals after those are named.
+//!
 //! The same words make the question Ask on Phone puts in a chat app through a QR code
 //! ([`Chat::link`]), and Ask AI sends to an AI service with a screenshot (hint_ai.rs).
 
@@ -22,6 +26,8 @@ pub const GOALS: usize = 3;
 /// A goal of the game, from one of its achievements.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Goal {
+    /// The achievement's id, by which it is marked done.
+    pub id: u32,
     pub title: String,
     pub description: String,
 }
@@ -43,25 +49,30 @@ pub struct Hint {
     pub beaten: bool,
     /// RetroAchievements knows the game: its achievements were read.
     pub found: bool,
+    /// The goals the player marked done, which the account has not unlocked: the oldest first.
+    pub marked: Vec<u32>,
 }
 
-/// The next goals among a set's achievements, in its order: its story steps not yet unlocked,
-/// the win after the progression ones; or, for a set that marks no story, its locked ones. And
-/// whether they are guessed so, and whether the story is all unlocked.
-pub fn next_goals(steps: &[Step]) -> (Vec<Goal>, bool, bool) {
+/// The next goals among a set's achievements, in its order: its story steps not yet done, the
+/// win after the progression ones; or, for a set that marks no story, its locked ones. A step is
+/// done once unlocked or `marked` by the player. And whether they are guessed so, and whether
+/// the story is all done.
+pub fn next_goals(steps: &[Step], marked: &[u32]) -> (Vec<Goal>, bool, bool) {
+    let done = |s: &Step| s.unlocked || marked.contains(&s.id);
     let story: Vec<&Step> = steps
         .iter()
         .filter(|s| s.kind == Kind::Progression)
         .chain(steps.iter().filter(|s| s.kind == Kind::Win))
         .collect();
     let goal = |s: &&Step| Goal {
+        id: s.id,
         title: s.title.clone(),
         description: s.description.clone(),
     };
     if story.is_empty() {
         let goals = steps
             .iter()
-            .filter(|s| !s.unlocked)
+            .filter(|s| !done(s))
             .take(GOALS)
             .map(|s| goal(&s))
             .collect();
@@ -69,7 +80,7 @@ pub fn next_goals(steps: &[Step]) -> (Vec<Goal>, bool, bool) {
     }
     let goals: Vec<Goal> = story
         .iter()
-        .filter(|s| !s.unlocked)
+        .filter(|s| !done(s))
         .take(GOALS)
         .map(goal)
         .collect();
@@ -248,6 +259,7 @@ mod tests {
 
     fn step(title: &str, kind: Kind, unlocked: bool) -> Step {
         Step {
+            id: title.bytes().map(u32::from).sum(),
             title: title.to_string(),
             description: format!("{title}, done"),
             points: 5,
@@ -265,10 +277,27 @@ mod tests {
             step("Badge 2", Kind::Progression, false),
             step("Badge 3", Kind::Progression, false),
         ];
-        let (goals, guessed, beaten) = next_goals(&set);
+        let (goals, guessed, beaten) = next_goals(&set, &[]);
         let titles: Vec<_> = goals.iter().map(|g| g.title.as_str()).collect();
         assert_eq!(titles, ["Badge 2", "Badge 3", "Win"]);
         assert!(!guessed && !beaten);
+    }
+
+    #[test]
+    fn goals_marked_done_are_passed_over_as_unlocked_ones_are() {
+        let set = [
+            step("Badge 1", Kind::Progression, false),
+            step("Badge 2", Kind::Progression, false),
+            step("Badge 3", Kind::Progression, false),
+            step("Win", Kind::Win, false),
+        ];
+        let marked = [set[0].id, set[1].id];
+        let (goals, _, beaten) = next_goals(&set, &marked);
+        let titles: Vec<_> = goals.iter().map(|g| g.title.as_str()).collect();
+        assert_eq!(titles, ["Badge 3", "Win"]);
+        assert!(!beaten);
+        let all: Vec<u32> = set.iter().map(|s| s.id).collect();
+        assert!(next_goals(&set, &all).2, "every story goal marked is the story done");
     }
 
     #[test]
@@ -278,7 +307,7 @@ mod tests {
             step("Second", Kind::Missable, false),
             step("Third", Kind::Standard, false),
         ];
-        let (goals, guessed, _) = next_goals(&set);
+        let (goals, guessed, _) = next_goals(&set, &[]);
         assert_eq!(goals[0].title, "Second");
         assert!(guessed);
     }
@@ -289,7 +318,7 @@ mod tests {
             step("Win", Kind::Win, true),
             step("Extra", Kind::Standard, false),
         ];
-        let (goals, guessed, beaten) = next_goals(&set);
+        let (goals, guessed, beaten) = next_goals(&set, &[]);
         assert!(goals.is_empty() && !guessed && beaten);
     }
 
@@ -300,6 +329,7 @@ mod tests {
             system: "Game Boy Advance".into(),
             place: Some("Route 110, 4 badges".into()),
             goals: vec![Goal {
+                id: 1,
                 title: "Dynamo".into(),
                 description: "Beat Wattson.".into(),
             }],
@@ -332,6 +362,7 @@ mod tests {
             system: "Game Boy Advance".into(),
             place: Some("Exploring Route 110 | 4 badges | Team: Blaziken Lv 38".into()),
             goals: vec![Goal {
+                id: 1,
                 title: "Dynamo Badge".into(),
                 description: "Defeat Wattson at the Mauville City Gym".into(),
             }],

@@ -13,6 +13,19 @@ use crate::hint::Chat;
 use crate::hint_ai::Provider;
 use crate::options::{OptionRow, Step};
 
+/// The choice after `at` in `all`, or before it, round from one end to the other: from none
+/// of them, the first or the last.
+pub(crate) fn stepped<T: Copy + PartialEq>(all: &[T], at: Option<T>, right: bool) -> T {
+    let n = all.len();
+    let to = match (all.iter().position(|c| Some(*c) == at), right) {
+        (Some(i), true) => (i + 1) % n,
+        (Some(i), false) => (i + n - 1) % n,
+        (None, true) => 0,
+        (None, false) => n - 1,
+    };
+    all[to]
+}
+
 impl App {
     /// The service picked, keyed or not.
     fn hint_ai_picked(&self) -> Option<Provider> {
@@ -75,27 +88,11 @@ impl App {
                 let all: Vec<Option<Provider>> = std::iter::once(None)
                     .chain(Provider::ALL.map(Some))
                     .collect();
-                let at = all
-                    .iter()
-                    .position(|p| *p == self.hint_ai_picked())
-                    .unwrap_or(0);
-                let n = all.len();
-                let to = all[if right {
-                    (at + 1) % n
-                } else {
-                    (at + n - 1) % n
-                }];
+                let to = stepped(&all, Some(self.hint_ai_picked()), right);
                 self.state.hint_ai = to.map_or("", Provider::key).to_string();
             }
             OptionRow::HintPhone => {
-                let all = Chat::ALL;
-                let at = all.iter().position(|c| *c == self.hint_chat()).unwrap_or(0);
-                let n = all.len();
-                let to = all[if right {
-                    (at + 1) % n
-                } else {
-                    (at + n - 1) % n
-                }];
+                let to = stepped(&Chat::ALL, Some(self.hint_chat()), right);
                 self.state.hint_phone = to.key().to_string();
             }
             _ => return,

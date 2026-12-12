@@ -12,6 +12,12 @@
   Settings › Gameplay › Game Hints picks the service, its key (typed, or written in
   `Config/ai_keys.ini` on a computer) and model, and the phone's chat app, and says that
   Gemini's API has a free tier.
+- **Game Hint follows your save, not just your account.** A on Next Goal marks a goal done, for
+  a save played before RetroAchievements was on, and names the one after it; Y takes the last
+  mark back, and the marks are kept for each game. Left and Right on Ask on Phone pick the chat
+  app, and on Ask AI the service, right in the menu. Ask AI is always listed, faint with a note
+  to add a key in Settings while the service has none. Without RetroAchievements the page says
+  what is missing and keeps both ways to ask.
 - Settings › Friends has a Friends List row saying START+MENU opens the list anywhere; A on it
   opens it.
 - **Friends.** START and MENU together, on the shelf or over a game, open the friends list:

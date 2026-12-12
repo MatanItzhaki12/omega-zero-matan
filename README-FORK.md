@@ -284,25 +284,30 @@ goes straight to the save states without the menu flashing up first.
 
 **Game Hint ›**, in the in-game menu, says where you are in the game and what to do next. It
 needs no AI and sends nothing: it reads what RetroAchievements already knows of the game, so
-RetroAchievements must be on and signed in, and the game in its library.
+RetroAchievements must be on and signed in, and the game in its library. Without it, Where You
+Are says what is missing, the goals are left out, and both ways to ask stay: Ask AI reads the
+screenshot, while the phone is told only the game's name.
 
 - **Where You Are** is the game's *rich presence*, the line its RetroAchievements page shows
   while someone plays, as "Route 110, 4 badges, Team: Blaziken Lv 38".
-- **Next Goal** is the first story achievement not yet unlocked: sets mark the achievements that
+- **Next Goal** is the first story achievement not done yet: sets mark the achievements that
   follow the story (*progression*) and the one for beating it (*win*). A set that marks none is
-  read in its own order and its next locked achievement shown, marked GUESS. Progress is what
-  your account has unlocked, not what the save holds: a game played up to Gym 5 without
-  RetroAchievements still points at Gym 1.
+  read in its own order and its next locked achievement shown, marked GUESS. The account knows
+  only what was unlocked while it watched, so a save played without RetroAchievements is
+  further on than it: **A** on Next Goal marks the goal done and names the one after it, and
+  **Y** takes the last mark back. The marks are kept for each game in `Config/hint_done.ini`,
+  so it is done once; what is unlocked from then on counts by itself.
 - **After That** keeps the two goals after the next hidden until A shows them.
 - **Ask on Phone ›** shows a QR code. Scanned with a phone's camera, it opens a chat app with the
   question already typed in (the game, where you are and the next goal), and you send it: it
-  uses your own chat app's plan, whichever it is. The app is picked in Settings › Gameplay ›
-  Game Hints: ChatGPT (as it starts), Claude, Google AI (Google's AI Mode, made with Gemini; the
-  Gemini app takes no question in a link), Perplexity, Grok or Copilot. A link carries text
-  alone, so the phone's AI sees no screenshot.
-- **Ask AI ›** (for example **Ask Gemini**) is there once Settings has an AI service and its API
-  key. It sends the question and a screenshot of the game from the handheld, and shows the
-  answer in the menu; Up and Down scroll a long one. Each answer is billed by the service at
+  uses your own chat app's plan, whichever it is. **Left and Right** on the row pick the app,
+  as Settings › Gameplay › Game Hints does: ChatGPT (as it starts), Claude, Google AI (Google's
+  AI Mode, made with Gemini; the Gemini app takes no question in a link), Perplexity, Grok or
+  Copilot. A link carries text alone, so the phone's AI sees no screenshot.
+- **Ask AI ›** sends the question and a screenshot of the game from the handheld, and shows the
+  answer in the menu; Up and Down scroll a long one. **Left and Right** pick the service. While
+  the service has no API key, or none is picked, the row stands faint, A does nothing, and its
+  note says to add the key in Settings › Gameplay › Game Hints. Each answer is billed by the service at
   its API rates (Gemini's API has a free tier, enough for a few hints a day), not by a chat
   plan, which a device cannot use. The screenshot leaves the handheld; DeepSeek, which reads no
   pictures, is sent the text alone.
@@ -731,6 +736,7 @@ None of the steps goes back, and B does nothing on them. Settings changes each l
 | `Config/friends/key` | The handheld's friends key, readable only by root |
 | `Config/friends/friends.json` | Friends, requests either way, and the key what it plays is sealed with |
 | `Config/ai_keys.ini` | Game Hint's AI keys and models, `<service>_key` and `<service>_model` |
+| `Config/hint_done.ini` | The goals marked done in Game Hint: `gba/<name> = <achievement ids>` |
 
 New keys in `Config/omega-zero.state`. A card from before this fork reads each one as its default.
 

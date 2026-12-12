@@ -322,7 +322,7 @@ impl PauseRow {
             PauseRow::HintWhere => "Where You Are",
             PauseRow::HintGoal => "Next Goal",
             PauseRow::HintLater => "After That",
-            // named by the chat or the service asked: `App::hint_label`
+            // their values the chat app and the service, which Left and Right pick
             PauseRow::HintPhone => "Ask on Phone",
             PauseRow::HintAi => "Ask AI",
         }
@@ -802,7 +802,9 @@ impl App {
                     (false, true) => "LOCKED".to_string(),
                 }
             }
-            PauseRow::HintGoal | PauseRow::HintLater => return self.hint_value(row),
+            PauseRow::HintGoal | PauseRow::HintLater | PauseRow::HintPhone | PauseRow::HintAi => {
+                return self.hint_value(row)
+            }
             _ => return None,
         })
     }
@@ -861,9 +863,10 @@ impl App {
                         line.label.clone_from(&a.title);
                         line.dim = !a.unlocked;
                     }
-                    if let Some(name) = self.listed_name(row).or_else(|| self.hint_label(row)) {
+                    if let Some(name) = self.listed_name(row) {
                         line.label = name;
                     }
+                    line.dim |= self.hint_dim(row);
                     line
                 })
                 .collect(),
@@ -925,6 +928,7 @@ impl App {
             Action::GbaDown(Btn::Left) => self.change_pause_row(row, false),
             Action::GbaDown(Btn::Right) => self.change_pause_row(row, true),
             Action::GbaDown(Btn::A) => self.choose_pause_row(menu.page, row),
+            Action::GbaDown(Btn::Y) if row == PauseRow::HintGoal => self.unmark_goal(),
             // Y on Wi-Fi or Bluetooth: their list, looked for afresh
             Action::GbaDown(Btn::Y) if row == PauseRow::Wifi && self.wifi.enabled() => {
                 self.wifi.scan();
@@ -981,6 +985,7 @@ impl App {
             PauseRow::Hp(row) => self.change_headphones(row, right),
             PauseRow::Wifi => self.toggle_wifi(),
             PauseRow::Bluetooth => self.toggle_bluetooth(),
+            PauseRow::HintPhone | PauseRow::HintAi => self.change_hint_row(row, right),
             PauseRow::Brightness => self.step_light(false, right),
             PauseRow::BlueLight => self.step_light(true, right),
             _ => {
@@ -1005,8 +1010,11 @@ impl App {
     }
 
     fn choose_pause_row(&mut self, page: PausePage, row: PauseRow) {
-        if let Some(child) = self.choose_hint_row(row) {
-            return self.pause_at(child, row);
+        if page == PausePage::Hint {
+            if let Some(child) = self.choose_hint_row(row) {
+                self.pause_at(child, row);
+            }
+            return;
         }
         if let Some(child) = row.child() {
             match child {
